@@ -10,16 +10,10 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt = (n) => n.toLocaleString('es-MX');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
-/* Seguridad: la fecha viene del servidor de Vercel (encabezado Date) y avanza con un reloj
-   que no cambia aunque modifiques la hora de la computadora. Zona horaria fija: Ciudad de México. */
+/* La cuenta, el saldo y los premios viven en el servidor (api/). Aquí solo se guardan
+   preferencias del navegador (sonido y modo rápido). La fecha también viene del servidor. */
 let srvBase = 0, perfBase = 0, timeOk = false;
-const syncTime = async () => {
-  try {
-    const r = await fetch('/?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
-    const t = Date.parse(r.headers.get('date') || '');
-    if (Number.isFinite(t)) { srvBase = t; perfBase = performance.now(); timeOk = true; }
-  } catch (e) {}
-};
+const setTime = (t) => { if (Number.isFinite(t)) { srvBase = t; perfBase = performance.now(); timeOk = true; } };
 const nowSrv = () => new Date(srvBase + (performance.now() - perfBase));
 const mx = () => {
   const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(nowSrv());
@@ -27,43 +21,33 @@ const mx = () => {
   return { y: g('year'), m: g('month'), d: g('day') };
 };
 const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) / 5) * 5);
-
-const DEF = { coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, muted: false, fast: false };
 const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);
-/* Seguridad: los datos guardados se validan y se firman para detectar cambios hechos a mano */
-const KEY = 'rbxBoxes.v2';
-const SALT = [117, 101, 127, 42, 101, 104, 127, 98, 116, 42, 105, 102, 125, 102, 99, 108, 102, 42, 125, 57].map((c) => String.fromCharCode(c ^ 7)).join('');
-const sig = (str) => {
-  let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
-  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-};
-const num = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.floor(v) : 0);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+let P = { muted: false, fast: false };
+try { localStorage.removeItem('rbxBoxes'); localStorage.removeItem('rbxBoxes.v2'); const p = JSON.parse(localStorage.getItem('rbxBoxes.prefs') || '{}'); P = { muted: p.muted === true, fast: p.fast === true }; } catch (e) {}
+const savePrefs = () => { try { localStorage.setItem('rbxBoxes.prefs', JSON.stringify(P)); } catch (e) {} };
+
+const EMPTY = { coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, invites: 0 };
+let S = { ...EMPTY }, me = null, loaded = false;
+const applyGifts = (g) => { for (const k of Object.keys(GIFTS)) if (g && g[k] && Array.isArray(g[k].items) && g[k].items.length === 4) { GIFTS[k].price = g[k].price; GIFTS[k].items = g[k].items; } };
 const okHit = (h) => h && isGift(h.k) && [0, 1, 2, 3].includes(h.t);
-const clean = (o) => {
-  if (!o || typeof o !== 'object') return { ...DEF };
-  const hist = (Array.isArray(o.hist) ? o.hist : []).filter(okHit).slice(0, 30).map((h) => ({ k: h.k, t: h.t, v: GIFTS[h.k].items[h.t][0] }));
-  return {
-    coins: num(o.coins, 1e7), rbx: num(o.rbx, 1e7), opened: num(o.opened, 1e6), spent: num(o.spent, 1e9), won: num(o.won, 1e9),
-    claimed: (Array.isArray(o.claimed) ? o.claimed : []).filter((k) => typeof k === 'string' && /^\d{4}-([1-9]|1\d|2[0-5])$/.test(k)).slice(0, 200),
-    hist, best: o.best && Number.isFinite(o.best.v) && [0, 1, 2, 3].includes(o.best.t) ? { v: num(o.best.v, 1000), t: o.best.t } : null,
-    muted: o.muted === true, fast: o.fast === true
-  };
+const applyState = (j) => {
+  if (!j || !j.user) { me = null; S = { ...EMPTY }; return; }
+  me = j.user;
+  S = { coins: j.coins | 0, rbx: j.rbx | 0, claimed: Array.isArray(j.claimed) ? j.claimed : [], hist: (j.hist || []).filter(okHit), opened: j.opened | 0, spent: j.spent | 0, won: j.won | 0, best: j.best || null, invites: j.invites | 0 };
 };
-let S = { ...DEF }, tampered = false;
-try {
-  localStorage.removeItem('rbxBoxes');
-  const raw = localStorage.getItem(KEY);
-  if (raw) {
-    const o = JSON.parse(raw);
-    if (o && typeof o.d === 'string' && o.s === sig(SALT + o.d)) S = clean(JSON.parse(o.d));
-    else { tampered = true; S = { ...DEF }; }
-  }
-} catch (e) { S = { ...DEF }; }
-const save = () => { try { const d = JSON.stringify(S); localStorage.setItem(KEY, JSON.stringify({ d, s: sig(SALT + d) })); } catch (e) {} };
-if (tampered) save();
+const api = async (path, body) => {
+  try {
+    const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    setTime(j.now); applyGifts(j.gifts);
+    return { ok: r.ok, status: r.status, j };
+  } catch (e) { return { ok: false, status: 0, j: { error: 'Sin conexión, revisa tu internet' } }; }
+};
+let toastT;
+const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); };
+const login = () => { location.href = '/api/auth/login'; };
 
 const giftSVG = (k, size, cls = '') => { const [b, band, lid, rib, bow, knot] = GIFTS[k].col; return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><g class="box"><rect x="16" y="52" width="88" height="60" rx="10" fill="${b}"/><rect x="16" y="52" width="88" height="10" fill="${band}"/><rect x="52" y="52" width="16" height="60" fill="${rib}"/><g class="lid"><rect x="10" y="38" width="100" height="20" rx="8" fill="${lid}"/><path d="M10 46c0-6 3-8 8-8h84c5 0 8 2 8 8-6 4-12-2-18 2s-12-3-20 1-14-3-22 1-14-3-20 0-12-3-20-4z" fill="#F5F9FF"/><rect x="52" y="38" width="16" height="20" fill="${rib}"/><path d="M60 38C50 20 28 18 32 32c2 7 16 7 28 6zM60 38c10-18 32-20 28-6-2 7-16 7-28 6z" fill="${bow}"/><circle cx="60" cy="37" r="7" fill="${knot}"/></g></g></svg>`; };
 const gem = (c, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 6-8 14L4 8z" fill="${c}"/><path d="M4 8h16l-8 14z" fill="rgba(0,0,0,.22)"/><path d="M8 8l4-6 4 6z" fill="rgba(255,255,255,.5)"/></svg>`;
@@ -72,7 +56,7 @@ const capSVG = '<svg class="cap" aria-hidden="true" viewBox="0 0 300 20" preserv
 /* ---------- sonido ---------- */
 let ac;
 const tone = (f, d, type = 'sine', v = 0.08, when = 0) => {
-  if (S.muted) return;
+  if (P.muted) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
@@ -86,7 +70,7 @@ const jingle = (tier) => {
   const sets = [[784, 988], [784, 988, 1175], [784, 988, 1175, 1568], [784, 988, 1175, 1568, 1976, 2349]];
   sets[tier].forEach((f, i) => { tone(f, 0.5, 'sine', 0.09, i * 0.11); tone(f * 2, 0.3, 'triangle', 0.02, i * 0.11); });
 };
-const speaker = () => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/>${S.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'}</svg>`;
+const speaker = () => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/>${P.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'}</svg>`;
 
 /* ---------- cabecera y foquitos ---------- */
 const cols = ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF'];
@@ -100,9 +84,16 @@ const countdown = () => {
   const d = Math.round((x - t0) / 864e5);
   $('countdown').textContent = d === 0 ? '¡Feliz Navidad!' : `Faltan ${d} día${d === 1 ? '' : 's'} para Navidad`;
 };
+const renderUser = () => {
+  $('userBox').innerHTML = me
+    ? `<span class="me">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : ''}<b>${esc(me.name)}</b><a href="/api/auth/logout">Salir</a></span>`
+    : '<a class="btn dc" href="/api/auth/login">Entrar con Discord</a>';
+  $('loginCard').hidden = !loaded || !!me;
+  $('invCount').textContent = fmt(S.invites);
+};
 const renderBal = () => { $('coins').textContent = fmt(S.coins); $('rbx').textContent = fmt(S.rbx); };
-const renderSound = () => { $('soundBtn').innerHTML = speaker(); $('soundBtn').setAttribute('aria-label', S.muted ? 'Activar sonido' : 'Silenciar sonido'); };
-$('soundBtn').addEventListener('click', () => { S.muted = !S.muted; save(); renderSound(); if (!S.muted) tone(1175, 0.2); });
+const renderSound = () => { $('soundBtn').innerHTML = speaker(); $('soundBtn').setAttribute('aria-label', P.muted ? 'Activar sonido' : 'Silenciar sonido'); };
+$('soundBtn').addEventListener('click', () => { P.muted = !P.muted; savePrefs(); renderSound(); if (!P.muted) tone(1175, 0.2); });
 
 /* ---------- calendario de adviento ---------- */
 /* Regla: solo la puerta del día. Excepción única: del 1 al 6 de diciembre de 2026 (antes de este cambio) se pueden reclamar después. */
@@ -119,17 +110,21 @@ const renderDoors = () => {
     return `<button class="door lock${xm}" disabled aria-label="Día ${d}, bloqueada: ${r} monedas"><span class="num">${d === 25 ? '25 ★' : d}</span><small>${r} monedas</small></button>`;
   }).join('');
 };
-$('doors').addEventListener('click', (e) => {
-  const b = e.target.closest('.door.open'); if (!b) return;
-  const d = +b.dataset.d, r = dayReward(d);
+let claiming = false;
+$('doors').addEventListener('click', async (e) => {
+  const b = e.target.closest('.door.open'); if (!b || claiming) return;
+  if (!me) return login();
+  const d = +b.dataset.d;
   if (!timeOk || !canClaim(d, todayDec(), mx().y)) { renderDoors(); return; }
-  const key = `${mx().y}-${d}`;
-  if (S.claimed.includes(key)) return;
-  S.claimed.push(key); S.coins += r; save();
+  claiming = true; b.disabled = true;
+  const before = S.coins, { ok, j } = await api('/api/claim', { day: d });
+  claiming = false;
+  if (!ok) { toast(j.error || 'No se pudo abrir la puerta'); if (j.user) applyState(j); renderAll(); return; }
+  applyState(j);
   [1047, 1319, 1568].forEach((f, i) => tone(f, 0.35, 'sine', 0.08, i * 0.09));
   fly(b, $('coinChip'), 6, '<svg width="24" height="24" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="#C9951A"/><circle cx="14" cy="13" r="12" fill="#FFC93C"/></svg>');
   burst(b, ['#FFC93C', '#fff'], 30);
-  setTimeout(() => { countUp($('coins'), S.coins - r, S.coins); }, 500);
+  setTimeout(() => { countUp($('coins'), before, S.coins); }, 500);
   renderDoors(); renderGifts();
 });
 
@@ -139,7 +134,7 @@ const renderGifts = () => {
     const [b, bd, t] = g.btn, ok = S.coins >= g.price;
     return `<article class="card gift${k === 'legendario' ? ' leg' : ''}">${capSVG}<span class="${k === 'legendario' ? 'glow' : ''}">${giftSVG(k, 150)}</span><h3${k === 'legendario' ? ' style="color:var(--gold)"' : ''}>${g.name}</h3>
       <div class="odds">${g.items.map(([v, p], i) => `<div><span style="color:${RAR[i].c}">${RAR[i].n} · ${v} Rbx</span><span>${p}%</span></div>`).join('')}</div>
-      <a class="btn" href="#${k}" style="--b:${b};--bd:${bd};--t:${t}">${ok ? `Abrir · ${fmt(g.price)} monedas` : `Ver · ${fmt(g.price)} monedas`}</a></article>`;
+      <a class="btn" href="${me ? '#' + k : '/api/auth/login'}" style="--b:${b};--bd:${bd};--t:${t}">${!me ? 'Entra para abrir' : ok ? `Abrir · ${fmt(g.price)} monedas` : `Ver · ${fmt(g.price)} monedas`}</a></article>`;
   }).join('');
 };
 
@@ -171,26 +166,32 @@ const updateOpenBtn = () => {
   if (!cur) return;
   const g = GIFTS[cur], ok = S.coins >= g.price, [b, bd, t] = g.btn, btn = $('openBtn');
   btn.style.setProperty('--b', b); btn.style.setProperty('--bd', bd); btn.style.setProperty('--t', t);
-  btn.textContent = busy ? 'Abriendo…' : `Abrir · ${fmt(g.price)} monedas`;
-  btn.disabled = busy || !ok;
-  $('needMore').hidden = ok || busy;
-  $('needMore').textContent = `Te faltan ${fmt(g.price - S.coins)} monedas. Abre las puertas del calendario de adviento para conseguir más.`;
-  $('fastBtn').setAttribute('aria-pressed', S.fast);
+  btn.textContent = !me ? 'Entrar con Discord' : busy ? 'Abriendo…' : `Abrir · ${fmt(g.price)} monedas`;
+  btn.disabled = !!me && (busy || !ok);
+  $('needMore').hidden = !me || ok || busy;
+  $('needMore').textContent = `Te faltan ${fmt(g.price - S.coins)} monedas. Abre la puerta del calendario de hoy o invita amigos al Discord para conseguir más.`;
+  $('fastBtn').setAttribute('aria-pressed', P.fast);
 };
-$('fastBtn').addEventListener('click', () => { S.fast = !S.fast; save(); updateOpenBtn(); });
+$('fastBtn').addEventListener('click', () => { P.fast = !P.fast; savePrefs(); updateOpenBtn(); });
 
 const openGift = async () => {
   const k = cur;
   if (!isGift(k) || busy || !$('modal').hidden) return;
+  if (!me) return login();
   const g = GIFTS[k];
   if (S.coins < g.price) return;
-  busy = true; tone(660, 0.12, 'triangle', 0.05);
-  S.coins -= g.price; S.spent += g.price; S.opened++; save();
-  renderBal(); renderGifts(); updateOpenBtn();
-  const win = pick(g); buildStrip(g, win); setStrip(-(START * STEP + 70), 0);
-  const fast = S.fast || reduce, sg = $('stageGift');
-  sg.classList.add('shake'); await wait(fast ? 200 : 700);
-  sg.classList.remove('shake'); sg.classList.add('opened'); await wait(fast ? 120 : 320);
+  busy = true; tone(660, 0.12, 'triangle', 0.05); updateOpenBtn();
+  const beforeRbx = S.rbx, fast = P.fast || reduce, sg = $('stageGift');
+  sg.classList.add('shake');
+  const [{ ok, j }] = await Promise.all([api('/api/open', { gift: k }), wait(fast ? 200 : 700)]);
+  sg.classList.remove('shake');
+  if (!ok || !j.result || ![0, 1, 2, 3].includes(j.result.tier)) {
+    busy = false; if (j.user) applyState(j); toast(j.error || 'No se pudo abrir el regalo'); renderAll(); updateOpenBtn(); return;
+  }
+  applyState(j); renderBal(); renderGifts(); updateOpenBtn();
+  const win = j.result.tier;
+  buildStrip(g, win); setStrip(-(START * STEP + 70), 0);
+  sg.classList.add('opened'); await wait(fast ? 120 : 320);
   void $('strip').offsetWidth;
   const ms = fast ? 1200 : 5600, jitter = (rand() - 0.5) * 110;
   setStrip(-(WIN * STEP + 70) + jitter, ms);
@@ -203,16 +204,14 @@ const openGift = async () => {
   };
   requestAnimationFrame(loop);
   await wait(ms + 120);
-  reveal(k, win);
+  reveal(k, win, beforeRbx);
 };
 $('openBtn').addEventListener('click', openGift);
 
 /* ---------- resultado ---------- */
-const reveal = (k, t) => {
-  const v = GIFTS[k].items[t][0], before = S.rbx;
-  S.rbx += v; S.won += v; S.hist.unshift({ k, t, v }); S.hist = S.hist.slice(0, 30);
-  if (!S.best || v > S.best.v) S.best = { v, t };
-  save(); last = k;
+const reveal = (k, t, before) => {
+  const v = GIFTS[k].items[t][0];
+  last = k;
   const c = RAR[t].c, mc = $('mcard');
   mc.style.setProperty('--c', c); $('rays').style.setProperty('--rc', c);
   $('rays').style.display = t >= 2 ? 'block' : 'none';
@@ -280,14 +279,6 @@ const drawSnow = () => {
 const onResize = () => { sizeCanvas(sv); sizeCanvas(cv); makeFlakes(); if (reduce) drawSnow(); };
 addEventListener('resize', onResize);
 
-/* ---------- reinicio ---------- */
-$('resetBox').addEventListener('click', (e) => {
-  const id = e.target.id;
-  if (id === 'resetBtn') $('resetBox').innerHTML = '¿Seguro? Se borran tus monedas, Rbx e historial. Las puertas del calendario que ya abriste siguen abiertas. <button id="resetYes">Sí, reiniciar</button> <button id="resetNo">Cancelar</button>';
-  if (id === 'resetYes') { S = { ...DEF, claimed: S.claimed, muted: S.muted, fast: S.fast }; save(); route(); renderAll(); }
-  if (id === 'resetYes' || id === 'resetNo') $('resetBox').innerHTML = '<button id="resetBtn">Reiniciar progreso</button>';
-});
-
 /* ---------- rutas ---------- */
 const route = () => {
   const k = location.hash.slice(1);
@@ -295,10 +286,15 @@ const route = () => {
   else { if (busy) return; cur = null; $('openView').classList.remove('on'); $('home').style.display = ''; if (k) { const t = $(k); if (t) t.scrollIntoView(); } }
 };
 addEventListener('hashchange', route);
-const renderAll = () => { countdown(); renderBal(); renderSound(); renderDoors(); renderGifts(); renderHist(); };
+const renderAll = () => { countdown(); renderUser(); renderBal(); renderSound(); renderDoors(); renderGifts(); renderHist(); if (cur) updateOpenBtn(); };
+const refresh = async () => {
+  const { ok, status, j } = await api('/api/me');
+  if (ok) applyState(j); else if (status === 401) applyState(null); else if (!loaded) toast(j.error || 'No se pudo cargar tu cuenta');
+  loaded = true;
+};
 renderAll(); onResize(); route();
-if (tampered) { save(); $('notice').hidden = false; }
-syncTime().then(() => { countdown(); renderDoors(); });
-setInterval(() => { if (timeOk) { countdown(); renderDoors(); } else syncTime().then(() => { countdown(); renderDoors(); }); }, 60000);
+if (new URLSearchParams(location.search).get('error') === 'login') { toast('No se pudo iniciar sesión con Discord, intenta de nuevo'); history.replaceState(null, '', location.pathname + location.hash); }
+refresh().then(() => { renderAll(); if (cur) renderOpen(); });
+setInterval(async () => { if (me && !busy && $('modal').hidden) { await refresh(); renderAll(); } else { countdown(); renderDoors(); } }, 60000);
 if (!reduce) requestAnimationFrame(drawSnow);
 }

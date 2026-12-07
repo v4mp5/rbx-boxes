@@ -1,0 +1,6 @@
+{
+  "name": "rbx-boxes",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}

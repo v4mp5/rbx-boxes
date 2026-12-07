@@ -1,0 +1,96 @@
+// Funciones compartidas del servidor de Rbx Boxes.
+// Los archivos que empiezan con "_" dentro de /api no son rutas públicas en Vercel.
+import crypto from 'node:crypto';
+
+/* ---------- configuración del juego (fuente oficial de precios y probabilidades) ---------- */
+export const GIFTS = {
+  basico: { price: 100, items: [[5, 50], [8, 40], [15, 7], [40, 3]] },
+  epico: { price: 300, items: [[15, 60], [35, 28], [50, 10], [80, 2]] },
+  legendario: { price: 1000, items: [[70, 69], [125, 25], [160, 3.5], [250, 2.5]] }
+};
+export const INVITE_REWARD = 100;
+export const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);
+export const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) / 5) * 5);
+// Solo la puerta del día; las del 1 al 6 de dic. 2026 se pueden reclamar después (excepción única).
+export const canClaim = (d, td, y) => td > 0 && (d === td || (y === 2026 && d <= 6 && d <= td));
+
+/** Fecha actual en Ciudad de México, según el reloj del servidor. */
+export const mxToday = () => {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+  const g = (t) => +p.find((x) => x.type === t).value;
+  const y = g('year'), m = g('month'), d = g('day');
+  return { y, m, d, dec: m === 12 ? Math.min(d, 25) : 0 };
+};
+
+/** Elige un premio con números aleatorios criptográficos (en centésimas de %). */
+export const pickTier = (gift) => {
+  const items = GIFTS[gift].items;
+  let x = crypto.randomInt(0, 10000);
+  for (let i = 0; i < items.length; i++) { x -= Math.round(items[i][1] * 100); if (x < 0) return i; }
+  return 0;
+};
+
+/* ---------- base de datos (Upstash Redis por REST) ---------- */
+const RURL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const RTOK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+export const redis = async (...cmd) => {
+  if (!RURL || !RTOK) throw new Error('Falta configurar la base de datos');
+  const r = await fetch(RURL, { method: 'POST', headers: { Authorization: `Bearer ${RTOK}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j.result;
+};
+export const K = {
+  user: (id) => `user:${id}`,
+  claimed: (id) => `user:${id}:claimed`,
+  hist: (id) => `user:${id}:hist`,
+  invite: (invitee) => `invite:${invitee}`
+};
+
+/* ---------- sesión (cookie firmada, sin datos sensibles) ---------- */
+const SECRET = process.env.SESSION_SECRET || '';
+const b64u = (b) => Buffer.from(b).toString('base64url');
+const hmac = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
+export const signSession = (data, days = 30) => {
+  const body = b64u(JSON.stringify({ ...data, exp: Date.now() + days * 864e5 }));
+  return `${body}.${hmac(body)}`;
+};
+export const readSession = (req) => {
+  if (SECRET.length < 32) return null;
+  const tok = getCookie(req, 'rbx_s');
+  if (!tok || !tok.includes('.')) return null;
+  const [body, sig] = tok.split('.');
+  const good = hmac(body);
+  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
+  try { const s = JSON.parse(Buffer.from(body, 'base64url').toString()); return s.exp > Date.now() && /^\d{17,20}$/.test(s.id) ? s : null; } catch { return null; }
+};
+export const getCookie = (req, name) => {
+  const m = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
+};
+export const cookie = (name, val, maxAge) => `${name}=${encodeURIComponent(val)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+/* ---------- utilidades HTTP ---------- */
+export const SITE = (process.env.PUBLIC_URL || 'https://rbx-boxes.vercel.app').replace(/\/$/, '');
+export const send = (res, code, obj) => { res.status(code).setHeader('Cache-Control', 'no-store').json(obj); };
+/** Las peticiones que cambian datos solo se aceptan desde la propia página. */
+export const sameOrigin = (req) => {
+  const o = req.headers.origin;
+  return !o || o === SITE || o === `https://${req.headers.host}`;
+};
+
+/** Estado completo del jugador para la página. */
+export const userState = async (id) => {
+  const [h, claimed, hist] = await Promise.all([redis('HGETALL', K.user(id)), redis('SMEMBERS', K.claimed(id)), redis('LRANGE', K.hist(id), 0, 29)]);
+  const o = {};
+  for (let i = 0; i < (h || []).length; i += 2) o[h[i]] = h[i + 1];
+  const n = (k) => parseInt(o[k] || '0', 10) || 0;
+  return {
+    user: { id, name: o.name || 'Jugador', avatar: o.avatar || '' },
+    coins: n('coins'), rbx: n('rbx'), opened: n('opened'), spent: n('spent'), won: n('won'), invites: n('invites'),
+    best: o.best_v ? { v: n('best_v'), t: n('best_t') } : null,
+    claimed: claimed || [],
+    hist: (hist || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean)
+  };
+};
+export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD });
