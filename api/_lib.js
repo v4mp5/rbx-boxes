@@ -96,7 +96,7 @@ export const userState = async (id) => {
   const n = (k) => parseInt(o[k] || '0', 10) || 0;
   return {
     user: { id, name: o.name || 'Jugador', avatar: o.avatar || '' },
-    coins: n('coins'), rbx: n('rbx'), opened: n('opened'), spent: n('spent'), won: n('won'), invites: n('invites'),
+    coins: n('coins'), rbx: n('rbx'), opened: n('opened'), spent: n('spent'), won: n('won'), invites: n('invites'), withdrawn: n('withdrawn'),
     best: o.best_v ? { v: n('best_v'), t: n('best_t') } : null,
     claimed: claimed || [],
     hist: (hist || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean)

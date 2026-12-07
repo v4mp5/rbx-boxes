@@ -29,14 +29,14 @@ try { localStorage.removeItem('rbxBoxes'); localStorage.removeItem('rbxBoxes.v2'
 const savePrefs = () => { try { localStorage.setItem('rbxBoxes.prefs', JSON.stringify(P)); } catch (e) {} };
 
 let WMIN = 10;
-const EMPTY = { coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, invites: 0 };
+const EMPTY = { withdrawn: 0, coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, invites: 0 };
 let S = { ...EMPTY }, me = null, loaded = false;
 const applyGifts = (g) => { for (const k of Object.keys(GIFTS)) if (g && g[k] && Array.isArray(g[k].items) && g[k].items.length === 4) { GIFTS[k].price = g[k].price; GIFTS[k].items = g[k].items; } };
 const okHit = (h) => h && isGift(h.k) && [0, 1, 2, 3].includes(h.t);
 const applyState = (j) => {
   if (!j || !j.user) { me = null; S = { ...EMPTY }; return; }
   me = j.user;
-  S = { coins: j.coins | 0, rbx: j.rbx | 0, claimed: Array.isArray(j.claimed) ? j.claimed : [], hist: (j.hist || []).filter(okHit), opened: j.opened | 0, spent: j.spent | 0, won: j.won | 0, best: j.best || null, invites: j.invites | 0 };
+  S = { withdrawn: j.withdrawn | 0, coins: j.coins | 0, rbx: j.rbx | 0, claimed: Array.isArray(j.claimed) ? j.claimed : [], hist: (j.hist || []).filter(okHit), opened: j.opened | 0, spent: j.spent | 0, won: j.won | 0, best: j.best || null, invites: j.invites | 0 };
 };
 const api = async (path, body) => {
   try {
@@ -83,10 +83,14 @@ const countdown = () => {
   const d = Math.round((x - t0) / 864e5);
   $('countdown').textContent = d === 0 ? '¡Feliz Navidad!' : `Faltan ${d} día${d === 1 ? '' : 's'} para Navidad`;
 };
+let menuOpen = false;
+const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--mut)"><path d="M6 9l6 6 6-6"/></svg>';
 const renderUser = () => {
-  $('userBox').innerHTML = me
-    ? `<span class="me">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : ''}<b>${esc(me.name)}</b><a href="/api/auth/logout">Salir</a></span>`
+  if (!me) menuOpen = false;
+  $('userChip').innerHTML = me
+    ? `<button class="me" id="meBtn" aria-haspopup="menu" aria-controls="menu" aria-expanded="${menuOpen}">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : ''}<b>${esc(me.name)}</b>${chevron}</button>`
     : '<a class="btn dc" href="/api/auth/login">Entrar con Discord</a>';
+  $('menu').hidden = !menuOpen;
   $('loginCard').hidden = !loaded || !!me;
   $('invCount').textContent = fmt(S.invites);
 };
@@ -350,12 +354,61 @@ $('wSend').addEventListener('click', async () => {
   countUp($('rbx'), before, S.rbx);
   const w = j.withdrawal;
   $('wDoneAmt').textContent = fmt(w.amount);
-  $('wDoneSub').textContent = `Solicitud #${w.id} enviada para ${w.roblox}${w.displayName && w.displayName !== w.roblox ? ` (${w.displayName})` : ''}. El staff la revisará en Discord.`;
+  $('wDoneSub').textContent = `Solicitud #${w.id} enviada para ${w.roblox}${w.displayName && w.displayName !== w.roblox ? ` (${w.displayName})` : ''}.`;
   $('wTitle').textContent = '¡Solicitud enviada!';
   $('wForm').hidden = true; $('wDone').hidden = false; $('wOk').focus();
   $('wAmt').value = ''; $('wUser').value = '';
   [784, 988, 1175].forEach((f, i) => tone(f, 0.4, 'sine', 0.08, i * 0.1));
   burst($('wdModal').querySelector('.mcard'), ['#3DCB7A', '#FFC93C', '#fff'], 90);
+});
+
+/* ---------- menú de la cuenta (al tocar tu nombre o foto) ---------- */
+const setMenu = (open, focusFirst) => {
+  menuOpen = open && !!me;
+  $('menu').hidden = !menuOpen;
+  const b = $('meBtn'); if (b) b.setAttribute('aria-expanded', String(menuOpen));
+  if (menuOpen) { const m = $('menu'); m.style.right = '0px'; const r = m.getBoundingClientRect(); if (r.left < 8) m.style.right = `${r.left - 8}px`; }
+  if (menuOpen && focusFirst) $('menu').querySelector('[role=menuitem]').focus();
+};
+$('userChip').addEventListener('click', (e) => { if (e.target.closest('#meBtn')) setMenu(!menuOpen, e.detail === 0); });
+document.addEventListener('click', (e) => { if (menuOpen && !e.target.closest('#userBox')) setMenu(false); });
+$('menu').addEventListener('keydown', (e) => {
+  const items = [...$('menu').querySelectorAll('[role=menuitem]')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+  if (e.key === 'Escape') { setMenu(false); $('meBtn')?.focus(); }
+});
+const openModal = (id) => { $(id).hidden = false; $(id).querySelector('[data-close]').focus(); };
+const closeModal2 = (id) => { $(id).hidden = true; $('meBtn')?.focus(); };
+for (const id of ['wdsModal', 'statsModal']) {
+  $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) closeModal2(id); });
+}
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; for (const id of ['wdsModal', 'statsModal']) if (!$(id).hidden) closeModal2(id); });
+const ST = { pendiente: ['⏳ Pendiente', '#3A3214', '#FFD86B'], completado: ['✅ Completado', '#123A24', '#7BE3A4'], rechazado: ['❌ Rechazado', '#3A1F24', '#FF9AA2'], fallido: ['↩ Devuelto', '#23304D', '#A9BDE0'] };
+const fdate = (t) => new Date(t).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const openWds = async () => {
+  $('wdsList').innerHTML = '<p class="empty" style="text-align:center">Cargando…</p>';
+  openModal('wdsModal');
+  const { ok, j } = await api('/api/withdrawals');
+  if (!ok) { $('wdsList').innerHTML = `<p class="empty" style="text-align:center">${esc(j.error || 'No se pudieron cargar tus retiros')}</p>`; return; }
+  $('wdsList').innerHTML = j.withdrawals.length ? j.withdrawals.map((w) => {
+    const [t, bg, c] = ST[w.status] || [w.status, 'var(--line)', 'var(--ink)'];
+    return `<div class="wrow"><b>${fmt(w.amount)} Rbx <small>#${w.id}</small></b><span class="badge" style="background:${bg};color:${c}">${t}</span><small>${w.roblox ? `${esc(w.roblox)} · ` : ''}${w.at ? fdate(w.at) : ''}</small></div>`;
+  }).join('') : '<p class="empty" style="text-align:center">Todavía no has pedido ningún retiro.</p>';
+};
+const openStats = () => {
+  const best = S.best ? `${S.best.v} Rbx` : '—';
+  $('statsAll').innerHTML = [['Monedas', fmt(S.coins)], ['Rbx', fmt(S.rbx)], ['Regalos abiertos', fmt(S.opened)], ['Monedas gastadas', fmt(S.spent)], ['Rbx ganados', fmt(S.won)], ['Mejor premio', best], ['Rbx retirados', fmt(S.withdrawn)], ['Invites válidas', fmt(S.invites)], ['Puertas abiertas', fmt(S.claimed.length)]]
+    .map(([l, v]) => `<div class="stat"><small>${l}</small><span class="num">${v}</span></div>`).join('');
+  openModal('statsModal');
+};
+$('menu').addEventListener('click', (e) => {
+  const it = e.target.closest('[role=menuitem]'); if (!it) return;
+  setMenu(false);
+  const act = it.dataset.act;
+  if (act === 'wd') openWd();
+  else if (act === 'wds') openWds();
+  else if (act === 'stats') openStats();
+  else if (act === 'inv') { if (location.hash === '#invites' && !cur) $('invites').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); else location.hash = 'invites'; }
 });
 
 const refresh = async () => {
