@@ -9,13 +9,13 @@ Sitio: https://rbx-boxes.vercel.app
 - Cada jugador entra con su cuenta de Discord.
 - Las monedas, los Rbx, el calendario y el historial se guardan en el servidor (base de datos Upstash Redis), no en el navegador.
 - El servidor decide el premio de cada regalo; la página solo muestra la animación.
-- El bot del servidor de Discord avisa a la página cuando una invite es válida: **+100 monedas** al que invitó (y -100 si la persona se sale).
+- El bot del servidor de Discord avisa a la página cuando una invite es válida: **+100 monedas** al que invitó en cuanto la persona entra (y -50 si se sale antes de 3 días).
 
 ## Archivos
 
 - `index.html`: estructura y estilos de la página.
 - `app.js`: lógica de la página (animaciones, ruleta, sonidos, llamadas al servidor).
-- `api/_lib.js`: **precios y probabilidades oficiales** (`GIFTS`), recompensas del calendario (`dayReward`), monedas por invite (`INVITE_REWARD`), sesión y base de datos.
+- `api/_lib.js`: **precios y probabilidades oficiales** (`GIFTS`), recompensas del calendario (`dayReward`), monedas por invite (`INVITE_REWARD`) y descuento si se sale antes de 3 días (`EARLY_LEAVE_PENALTY`), sesión y base de datos.
 - `api/me.js`, `api/claim.js`, `api/open.js`: datos del jugador, calendario y abrir regalos.
 - `api/auth/*`: entrar y salir con Discord.
 - `api/bot/invite.js`: lo usa el bot de Discord (protegido con `BOT_API_KEY`).

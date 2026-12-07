@@ -9,6 +9,7 @@ export const GIFTS = {
   legendario: { price: 1000, items: [[70, 69], [125, 25], [160, 3.5], [250, 2.5]] }
 };
 export const INVITE_REWARD = 100;
+export const EARLY_LEAVE_PENALTY = 50; // si la persona invitada se sale antes de 3 días
 export const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);
 export const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) / 5) * 5);
 // Solo la puerta del día; las del 1 al 6 de dic. 2026 se pueden reclamar después (excepción única).

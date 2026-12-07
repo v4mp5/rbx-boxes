@@ -287,10 +287,35 @@ const route = () => {
 };
 addEventListener('hashchange', route);
 const renderAll = () => { countdown(); renderUser(); renderBal(); renderSound(); renderDoors(); renderGifts(); renderHist(); if (cur) updateOpenBtn(); };
+/* ---------- aviso cuando llegan monedas por invites ---------- */
+const invKey = () => `rbxBoxes.inv.${me.id}`;
+const checkInvites = () => {
+  if (!me) return;
+  let seen = null;
+  try { const v = localStorage.getItem(invKey()); seen = v === null ? null : parseInt(v, 10); } catch (e) {}
+  try { localStorage.setItem(invKey(), String(S.invites)); } catch (e) {}
+  if (seen === null || !Number.isFinite(seen) || S.invites === seen) return;
+  const diff = S.invites - seen;
+  if (diff < 0) { toast(`${-diff === 1 ? 'Una persona que invitaste se salió' : `${-diff} personas que invitaste se salieron`} antes de 3 días: -${fmt(-diff * 50)} monedas`); return; }
+  $('iSub').textContent = `${diff === 1 ? '1 persona que invitaste entró' : `${diff} personas que invitaste entraron`} al servidor. Ya tienes ${fmt(S.invites)} invite${S.invites === 1 ? '' : 's'} válida${S.invites === 1 ? '' : 's'}.`;
+  $('invModal').hidden = false; $('iClose').focus();
+  countUp($('iAmt'), 0, diff * 100, '+');
+  [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.45, 'sine', 0.08, i * 0.1));
+  burst($('invModal').querySelector('.mcard'), ['#FFC93C', '#8B95FF', '#fff', '#3DCB7A'], 120);
+};
+const closeInv = () => {
+  $('invModal').hidden = true;
+  $('coinChip').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], 400);
+};
+$('iClose').addEventListener('click', closeInv);
+$('invModal').addEventListener('click', (e) => { if (e.target === $('invModal')) closeInv(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('invModal').hidden) closeInv(); });
+
 const refresh = async () => {
   const { ok, status, j } = await api('/api/me');
   if (ok) applyState(j); else if (status === 401) applyState(null); else if (!loaded) toast(j.error || 'No se pudo cargar tu cuenta');
   loaded = true;
+  checkInvites();
 };
 renderAll(); onResize(); route();
 if (new URLSearchParams(location.search).get('error') === 'login') { toast('No se pudo iniciar sesión con Discord, intenta de nuevo'); history.replaceState(null, '', location.pathname + location.hash); }
