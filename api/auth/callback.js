@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   if (!saved) return back('sin_cookie', `host=${req.headers.host}`);
   if (state.length !== saved.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved))) return back('estado');
   const clientId = env('DISCORD_APP_ID') || env('DISCORD_CLIENT_ID');
-  const secret = env('DISCORD_CLIENT_SECRET');
+  const secret = env('DISCORD_OAUTH_SECRET') || env('DISCORD_CLIENT_SECRET');
   if (!clientId || !secret) return back('config', `id=${!!clientId} secret=${!!secret}`);
   let u;
   try {

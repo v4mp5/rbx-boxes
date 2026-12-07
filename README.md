@@ -27,7 +27,7 @@ Sitio: https://rbx-boxes.vercel.app
 |---|---|
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Base de datos (las crea Vercel al conectar Upstash) |
 | `DISCORD_APP_ID` | ID de la aplicación de Discord (si no está, se usa `DISCORD_CLIENT_ID`) |
-| `DISCORD_CLIENT_SECRET` | Secreto OAuth2 de la aplicación (nunca lo subas al código) |
+| `DISCORD_OAUTH_SECRET` | Secreto OAuth2 de la aplicación (nunca lo subas al código; si no está, se usa `DISCORD_CLIENT_SECRET`) |
 | `SESSION_SECRET` | Opcional: texto aleatorio largo para firmar sesiones (si no está, se deriva de `BOT_API_KEY`) |
 | `BOT_API_KEY` | Clave compartida con el bot (la misma que `RBX_API_KEY` en el `.env` del bot) |
 
