@@ -24,7 +24,7 @@ return 0`;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Método no permitido' });
-  const key = process.env.BOT_API_KEY || '';
+  const key = String(process.env.BOT_API_KEY || '').trim();
   const got = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (key.length < 32 || got.length !== key.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(key))) return send(res, 401, { error: 'No autorizado' });
   const { action, inviterId, inviteeId } = req.body || {};

@@ -318,7 +318,12 @@ const refresh = async () => {
   checkInvites();
 };
 renderAll(); onResize(); route();
-if (new URLSearchParams(location.search).get('error') === 'login') { toast('No se pudo iniciar sesión con Discord, intenta de nuevo'); history.replaceState(null, '', location.pathname + location.hash); }
+{ const q = new URLSearchParams(location.search);
+  if (q.get('error') === 'login') {
+    const m = (q.get('motivo') || '').replace(/[^\w-]/g, '').slice(0, 40);
+    toast(m === 'cancelado' ? 'Cancelaste el inicio de sesión con Discord' : `No se pudo iniciar sesión con Discord, intenta de nuevo${m ? ` (código: ${m})` : ''}`);
+    history.replaceState(null, '', location.pathname + location.hash);
+  } }
 refresh().then(() => { renderAll(); if (cur) renderOpen(); });
 setInterval(async () => { if (me && !busy && $('modal').hidden) { await refresh(); renderAll(); } else { countdown(); renderDoors(); } }, 60000);
 if (!reduce) requestAnimationFrame(drawSnow);

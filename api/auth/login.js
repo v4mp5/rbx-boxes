@@ -3,7 +3,8 @@ import { SITE, cookie } from '../_lib.js';
 
 // GET /api/auth/login → manda a Discord para iniciar sesión (solo pide el permiso "identify").
 export default function handler(req, res) {
-  const id = process.env.DISCORD_APP_ID || process.env.DISCORD_CLIENT_ID;
+  const clean = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
+  const id = clean(process.env.DISCORD_APP_ID) || clean(process.env.DISCORD_CLIENT_ID);
   if (!id) return res.status(500).send('Falta configurar DISCORD_APP_ID');
   const state = crypto.randomBytes(16).toString('hex');
   const url = new URL('https://discord.com/oauth2/authorize');

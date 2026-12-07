@@ -1,27 +1,45 @@
 import crypto from 'node:crypto';
 import { SITE, cookie, getCookie, signSession, redis, K } from '../_lib.js';
 
+const env = (k) => String(process.env[k] || '').trim().replace(/^["']|["']$/g, '');
+
 // GET /api/auth/callback → Discord regresa aquí; se crea la cuenta (si no existe) y la sesión.
+// Si algo falla, regresa a la página con ?error=login&motivo=<código> (nunca incluye secretos).
 export default async function handler(req, res) {
-  const back = (msg) => res.redirect(302, `${SITE}/${msg ? '?error=' + encodeURIComponent(msg) : ''}`);
-  const { code, state } = req.query || {};
-  const saved = getCookie(req, 'rbx_st');
+  const back = (motivo, detalle) => {
+    if (motivo) console.error(`[LOGIN] Falló: ${motivo}${detalle ? ` (${detalle})` : ''}`);
+    res.redirect(302, `${SITE}/${motivo ? `?error=login&motivo=${encodeURIComponent(motivo)}` : ''}`);
+  };
+  const { code, state, error } = req.query || {};
   res.setHeader('Cache-Control', 'no-store');
-  if (!code || !state || !saved || state.length !== saved.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved))) return back('login');
+  if (error) return back('cancelado', String(error).slice(0, 60));
+  const saved = getCookie(req, 'rbx_st');
+  if (!code || !state) return back('sin_codigo');
+  if (!saved) return back('sin_cookie', `host=${req.headers.host}`);
+  if (state.length !== saved.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved))) return back('estado');
+  const clientId = env('DISCORD_APP_ID') || env('DISCORD_CLIENT_ID');
+  const secret = env('DISCORD_CLIENT_SECRET');
+  if (!clientId || !secret) return back('config', `id=${!!clientId} secret=${!!secret}`);
+  let u;
   try {
-    const tok = await fetch('https://discord.com/api/oauth2/token', {
+    const r = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: process.env.DISCORD_APP_ID || process.env.DISCORD_CLIENT_ID, client_secret: process.env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code: String(code), redirect_uri: `${SITE}/api/auth/callback` })
-    }).then((r) => r.json());
-    if (!tok.access_token) return back('login');
-    const u = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
-    if (!u.id || !/^\d{17,20}$/.test(u.id)) return back('login');
+      body: new URLSearchParams({ client_id: clientId, client_secret: secret, grant_type: 'authorization_code', code: String(code), redirect_uri: `${SITE}/api/auth/callback` })
+    });
+    const tok = await r.json().catch(() => ({}));
+    if (!tok.access_token) return back(`discord_${String(tok.error || r.status).slice(0, 40)}`, String(tok.error_description || '').slice(0, 120));
+    u = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((x) => x.json());
+    if (!u.id || !/^\d{17,20}$/.test(u.id)) return back('usuario');
+  } catch (e) { return back('red', e.message); }
+  try {
     const name = String(u.global_name || u.username || 'Jugador').slice(0, 40);
     const avatar = u.avatar && /^(a_)?[0-9a-f]{32}$/.test(u.avatar) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64` : '';
     await redis('HSET', K.user(u.id), 'name', name, 'avatar', avatar);
     await redis('HSETNX', K.user(u.id), 'coins', 0);
-    res.setHeader('Set-Cookie', [cookie('rbx_s', signSession({ id: u.id }), 30 * 86400), cookie('rbx_st', '', 0)]);
-    back('');
-  } catch (e) { back('login'); }
+  } catch (e) { return back('base_de_datos', e.message); }
+  const sess = signSession({ id: u.id });
+  if (!sess.includes('.') || !process.env.BOT_API_KEY && !process.env.SESSION_SECRET) return back('config_sesion');
+  res.setHeader('Set-Cookie', [cookie('rbx_s', sess, 30 * 86400), cookie('rbx_st', '', 0)]);
+  back('');
 }
