@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     const tok = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID, client_secret: process.env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code: String(code), redirect_uri: `${SITE}/api/auth/callback` })
+      body: new URLSearchParams({ client_id: process.env.DISCORD_APP_ID || process.env.DISCORD_CLIENT_ID, client_secret: process.env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code: String(code), redirect_uri: `${SITE}/api/auth/callback` })
     }).then((r) => r.json());
     if (!tok.access_token) return back('login');
     const u = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
