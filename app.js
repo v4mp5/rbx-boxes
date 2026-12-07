@@ -11,7 +11,7 @@ const fmt = (n) => n.toLocaleString('es-MX');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
 /* La cuenta, el saldo y los premios viven en el servidor (api/). Aquí solo se guardan
-   preferencias del navegador (sonido y modo rápido). La fecha también viene del servidor. */
+   preferencias del navegador (modo rápido). La fecha también viene del servidor. */
 let srvBase = 0, perfBase = 0, timeOk = false;
 const setTime = (t) => { if (Number.isFinite(t)) { srvBase = t; perfBase = performance.now(); timeOk = true; } };
 const nowSrv = () => new Date(srvBase + (performance.now() - perfBase));
@@ -25,9 +25,10 @@ const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.c
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 let P = { muted: false, fast: false };
-try { localStorage.removeItem('rbxBoxes'); localStorage.removeItem('rbxBoxes.v2'); const p = JSON.parse(localStorage.getItem('rbxBoxes.prefs') || '{}'); P = { muted: p.muted === true, fast: p.fast === true }; } catch (e) {}
+try { localStorage.removeItem('rbxBoxes'); localStorage.removeItem('rbxBoxes.v2'); const p = JSON.parse(localStorage.getItem('rbxBoxes.prefs') || '{}'); P = { muted: false, fast: p.fast === true }; } catch (e) {}
 const savePrefs = () => { try { localStorage.setItem('rbxBoxes.prefs', JSON.stringify(P)); } catch (e) {} };
 
+let WMIN = 10;
 const EMPTY = { coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, invites: 0 };
 let S = { ...EMPTY }, me = null, loaded = false;
 const applyGifts = (g) => { for (const k of Object.keys(GIFTS)) if (g && g[k] && Array.isArray(g[k].items) && g[k].items.length === 4) { GIFTS[k].price = g[k].price; GIFTS[k].items = g[k].items; } };
@@ -41,7 +42,7 @@ const api = async (path, body) => {
   try {
     const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
     let j = {}; try { j = await r.json(); } catch (e) {}
-    setTime(j.now); applyGifts(j.gifts);
+    setTime(j.now); applyGifts(j.gifts); if (Number.isInteger(j.withdrawMin)) WMIN = j.withdrawMin;
     return { ok: r.ok, status: r.status, j };
   } catch (e) { return { ok: false, status: 0, j: { error: 'Sin conexión, revisa tu internet' } }; }
 };
@@ -56,7 +57,6 @@ const capSVG = '<svg class="cap" aria-hidden="true" viewBox="0 0 300 20" preserv
 /* ---------- sonido ---------- */
 let ac;
 const tone = (f, d, type = 'sine', v = 0.08, when = 0) => {
-  if (P.muted) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
@@ -70,7 +70,6 @@ const jingle = (tier) => {
   const sets = [[784, 988], [784, 988, 1175], [784, 988, 1175, 1568], [784, 988, 1175, 1568, 1976, 2349]];
   sets[tier].forEach((f, i) => { tone(f, 0.5, 'sine', 0.09, i * 0.11); tone(f * 2, 0.3, 'triangle', 0.02, i * 0.11); });
 };
-const speaker = () => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/>${P.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'}</svg>`;
 
 /* ---------- cabecera y foquitos ---------- */
 const cols = ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF'];
@@ -92,8 +91,6 @@ const renderUser = () => {
   $('invCount').textContent = fmt(S.invites);
 };
 const renderBal = () => { $('coins').textContent = fmt(S.coins); $('rbx').textContent = fmt(S.rbx); };
-const renderSound = () => { $('soundBtn').innerHTML = speaker(); $('soundBtn').setAttribute('aria-label', P.muted ? 'Activar sonido' : 'Silenciar sonido'); };
-$('soundBtn').addEventListener('click', () => { P.muted = !P.muted; savePrefs(); renderSound(); if (!P.muted) tone(1175, 0.2); });
 
 /* ---------- calendario de adviento ---------- */
 /* Regla: solo la puerta del día. Excepción única: del 1 al 6 de diciembre de 2026 (antes de este cambio) se pueden reclamar después. */
@@ -286,7 +283,7 @@ const route = () => {
   else { if (busy) return; cur = null; $('openView').classList.remove('on'); $('home').style.display = ''; if (k) { const t = $(k); if (t) t.scrollIntoView(); } }
 };
 addEventListener('hashchange', route);
-const renderAll = () => { countdown(); renderUser(); renderBal(); renderSound(); renderDoors(); renderGifts(); renderHist(); if (cur) updateOpenBtn(); };
+const renderAll = () => { countdown(); renderUser(); renderBal(); renderDoors(); renderGifts(); renderHist(); if (cur) updateOpenBtn(); };
 /* ---------- aviso cuando llegan monedas por invites ---------- */
 const invKey = () => `rbxBoxes.inv.${me.id}`;
 const checkInvites = () => {
@@ -311,6 +308,56 @@ $('iClose').addEventListener('click', closeInv);
 $('invModal').addEventListener('click', (e) => { if (e.target === $('invModal')) closeInv(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('invModal').hidden) closeInv(); });
 
+/* ---------- retiros: elige cuántos Rbx y tu usuario de Roblox; la solicitud llega al canal de retiros de Discord ---------- */
+$('wGem').innerHTML = gem('#3DCB7A', 22);
+let wdBusy = false;
+const wdCheck = () => {
+  const a = Number($('wAmt').value), u = $('wUser').value.trim();
+  let err = '';
+  if (S.rbx < WMIN) err = `Necesitas al menos ${WMIN} Rbx para retirar. ¡Abre regalos para ganar más!`;
+  else if ($('wAmt').value !== '' && (!Number.isInteger(a) || a < WMIN)) err = `El mínimo para retirar es ${WMIN} Rbx`;
+  else if (a > S.rbx) err = `Solo tienes ${fmt(S.rbx)} Rbx`;
+  else if (u && !/^(?=.{3,20}$)[A-Za-z0-9]+(?:_[A-Za-z0-9]+)?$/.test(u)) err = 'Usa tu nombre de usuario de Roblox: 3 a 20 letras, números y como mucho un guion bajo';
+  $('wErr').textContent = err;
+  $('wSend').disabled = wdBusy || !!err || $('wAmt').value === '' || !u;
+};
+const openWd = () => {
+  if (!me) { toast('Inicia sesión con Discord para retirar tus Rbx'); return; }
+  $('wHave').textContent = fmt(S.rbx);
+  $('wAmt').min = WMIN; $('wAmt').max = Math.max(WMIN, S.rbx); $('wAmt').placeholder = `Mínimo ${WMIN}`;
+  $('wTitle').textContent = 'Retirar Rbx'; $('wForm').hidden = false; $('wDone').hidden = true; $('wSend').textContent = 'Enviar solicitud';
+  $('wdModal').hidden = false; wdCheck();
+  (S.rbx >= WMIN ? $('wAmt') : $('wCancel')).focus();
+};
+const closeWd = () => { if (wdBusy) return; $('wdModal').hidden = true; $('wdBtn').focus(); };
+$('wdBtn').addEventListener('click', openWd);
+$('wCancel').addEventListener('click', closeWd);
+$('wOk').addEventListener('click', closeWd);
+$('wdModal').addEventListener('click', (e) => { if (e.target === $('wdModal')) closeWd(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('wdModal').hidden) closeWd(); });
+$('wAll').addEventListener('click', () => { $('wAmt').value = S.rbx; wdCheck(); $('wUser').focus(); });
+$('wAmt').addEventListener('input', wdCheck);
+$('wUser').addEventListener('input', wdCheck);
+$('wForm').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('wSend').disabled) $('wSend').click(); });
+$('wSend').addEventListener('click', async () => {
+  if (wdBusy) return;
+  wdBusy = true; $('wSend').textContent = 'Enviando…'; wdCheck();
+  const before = S.rbx;
+  const { ok, j } = await api('/api/withdraw', { amount: Number($('wAmt').value), roblox: $('wUser').value.trim() });
+  wdBusy = false; $('wSend').textContent = 'Enviar solicitud';
+  if (!ok) { if (j.user) { applyState(j); renderAll(); $('wHave').textContent = fmt(S.rbx); } wdCheck(); $('wErr').textContent = j.error || 'No se pudo enviar la solicitud'; return; }
+  applyState(j); renderAll();
+  countUp($('rbx'), before, S.rbx);
+  const w = j.withdrawal;
+  $('wDoneAmt').textContent = fmt(w.amount);
+  $('wDoneSub').textContent = `Solicitud #${w.id} enviada para ${w.roblox}${w.displayName && w.displayName !== w.roblox ? ` (${w.displayName})` : ''}. El staff la revisará en Discord.`;
+  $('wTitle').textContent = '¡Solicitud enviada!';
+  $('wForm').hidden = true; $('wDone').hidden = false; $('wOk').focus();
+  $('wAmt').value = ''; $('wUser').value = '';
+  [784, 988, 1175].forEach((f, i) => tone(f, 0.4, 'sine', 0.08, i * 0.1));
+  burst($('wdModal').querySelector('.mcard'), ['#3DCB7A', '#FFC93C', '#fff'], 90);
+});
+
 const refresh = async () => {
   const { ok, status, j } = await api('/api/me');
   if (ok) applyState(j); else if (status === 401) applyState(null); else if (!loaded) toast(j.error || 'No se pudo cargar tu cuenta');
@@ -329,7 +376,7 @@ setInterval(() => { countdown(); renderDoors(); }, 60000);
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
 let polling = false;
 const poll = async () => {
-  if (!me || busy || polling || document.hidden || !$('modal').hidden || !$('invModal').hidden) return;
+  if (!me || busy || polling || document.hidden || !$('modal').hidden || !$('invModal').hidden || !$('wdModal').hidden) return;
   polling = true;
   try {
     const { ok, status, j } = await api('/api/poll');

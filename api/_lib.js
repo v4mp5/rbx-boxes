@@ -10,6 +10,7 @@ export const GIFTS = {
 };
 export const INVITE_REWARD = 100;
 export const EARLY_LEAVE_PENALTY = 50; // si la persona invitada se sale antes de 3 días
+export const WITHDRAW_MIN = 10; // mínimo de Rbx por solicitud de retiro
 export const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);
 export const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) / 5) * 5);
 // Solo la puerta del día; las del 1 al 6 de dic. 2026 se pueden reclamar después (excepción única).
@@ -46,7 +47,11 @@ export const K = {
   user: (id) => `rbx:user:${id}`,
   claimed: (id) => `rbx:user:${id}:claimed`,
   hist: (id) => `rbx:user:${id}:hist`,
-  invite: (invitee) => `rbx:invite:${invitee}`
+  invite: (invitee) => `rbx:invite:${invitee}`,
+  userWd: (id) => `rbx:user:${id}:wd`, // ids de los retiros de un jugador (el más nuevo primero)
+  wd: (wid) => `rbx:wd:${wid}`, // datos de un retiro
+  wdSeq: 'rbx:wd:seq', // contador para numerar los retiros
+  wdAll: 'rbx:wd:all' // todos los retiros (para el futuro panel de retiros)
 };
 
 /* ---------- sesión (cookie firmada, sin datos sensibles) ---------- */
@@ -97,4 +102,4 @@ export const userState = async (id) => {
     hist: (hist || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean)
   };
 };
-export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD });
+export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD, withdrawMin: WITHDRAW_MIN });
