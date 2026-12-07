@@ -1,9 +1,11 @@
 import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, userState, publicConfig } from './_lib.js';
+import { getWebhook, postWd } from './_wd.js';
 
 // POST /api/withdraw { amount, roblox } → pide un retiro de Rbx.
 // 1) Revisa que el usuario de Roblox exista.
 // 2) Descuenta los Rbx y guarda la solicitud (todo de una vez, sin que se pueda pedir dos veces el mismo saldo).
-// 3) Manda la solicitud al canal de retiros de Discord (webhook en DISCORD_RETIROS_WEBHOOK).
+// 3) Manda la solicitud al canal de retiros de Discord: con el webhook que crea el bot (lleva botones
+//    Aceptar/Rechazar) o, si no hay, con el de la variable DISCORD_RETIROS_WEBHOOK (sin botones).
 //    Si Discord falla, se devuelven los Rbx y la solicitud queda como "fallido".
 const CREATE = `local rbx = tonumber(redis.call('HGET', KEYS[1], 'rbx') or '0')
 local amt = tonumber(ARGV[1])
@@ -39,37 +41,13 @@ const findRoblox = async (username) => {
   } catch { return undefined; }
 };
 
-const fmt = (n) => n.toLocaleString('es-MX');
-const notify = async (url, w) => {
-  const roblox = w.robloxId ? `[${w.roblox}](https://www.roblox.com/users/${w.robloxId}/profile)` : `${w.roblox} (sin verificar)`;
-  const body = {
-    username: 'Rbx Boxes',
-    allowed_mentions: { parse: [] },
-    embeds: [{
-      title: `💸 Solicitud de retiro #${w.id}`,
-      color: 0xFFC93C,
-      fields: [
-        { name: 'Cantidad', value: `**${fmt(w.amount)} Rbx**`, inline: true },
-        { name: 'Roblox', value: roblox, inline: true },
-        { name: 'Discord', value: `<@${w.uid}> (${w.name})`, inline: false },
-        { name: 'Estado', value: '⏳ Pendiente', inline: true }
-      ],
-      timestamp: new Date(w.at).toISOString()
-    }]
-  };
-  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'wait=true', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000)
-  });
-  if (!r.ok) throw new Error(`Discord respondió ${r.status}`);
-};
-
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Método no permitido' });
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origen no permitido' });
   const s = readSession(req);
   if (!s) return send(res, 401, { error: 'Inicia sesión con Discord para retirar' });
-  const hook = String(process.env.DISCORD_RETIROS_WEBHOOK || '').trim();
-  if (!/^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\//.test(hook)) return send(res, 503, { error: 'Los retiros todavía no están activos, intenta más tarde' });
+  const hook = await getWebhook();
+  if (!hook) return send(res, 503, { error: 'Los retiros todavía no están activos, intenta más tarde' });
 
   const amount = Number(req.body && req.body.amount);
   const username = String((req.body && req.body.roblox) || '').trim();
@@ -87,7 +65,8 @@ export default async function handler(req, res) {
     const id = await redis('EVAL', CREATE, 4, K.user(s.id), K.wdSeq, K.userWd(s.id), K.wdAll, amount, s.id, name, roblox, robloxId, at);
     if (id === -1) return send(res, 400, { error: 'No tienes suficientes Rbx' });
     try {
-      await notify(hook, { id, uid: s.id, name, roblox, robloxId, amount, at });
+      const msg = await postWd(hook, { id, uid: s.id, name, roblox, robloxId, amount, at, status: 'pendiente' });
+      await redis('HSET', K.wd(id), 'msg', msg, 'hook', hook.src).catch(() => {});
     } catch (e) {
       await redis('EVAL', REFUND, 2, K.user(s.id), K.wd(id)).catch(() => {});
       return send(res, 502, { error: 'No se pudo enviar la solicitud a Discord. No se te descontó nada, intenta de nuevo.' });

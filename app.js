@@ -383,7 +383,7 @@ for (const id of ['wdsModal', 'statsModal']) {
   $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) closeModal2(id); });
 }
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; for (const id of ['wdsModal', 'statsModal']) if (!$(id).hidden) closeModal2(id); });
-const ST = { pendiente: ['⏳ Pendiente', '#3A3214', '#FFD86B'], completado: ['✅ Completado', '#123A24', '#7BE3A4'], rechazado: ['❌ Rechazado', '#3A1F24', '#FF9AA2'], fallido: ['↩ Devuelto', '#23304D', '#A9BDE0'] };
+const ST = { pendiente: ['⏳ Pendiente', '#3A3214', '#FFD86B'], aceptado: ['✅ Aceptado', '#123A24', '#7BE3A4'], rechazado: ['❌ Rechazado', '#3A1F24', '#FF9AA2'], fallido: ['↩ Devuelto', '#23304D', '#A9BDE0'] };
 const fdate = (t) => new Date(t).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const openWds = async () => {
   $('wdsList').innerHTML = '<p class="empty" style="text-align:center">Cargando…</p>';
@@ -392,7 +392,7 @@ const openWds = async () => {
   if (!ok) { $('wdsList').innerHTML = `<p class="empty" style="text-align:center">${esc(j.error || 'No se pudieron cargar tus retiros')}</p>`; return; }
   $('wdsList').innerHTML = j.withdrawals.length ? j.withdrawals.map((w) => {
     const [t, bg, c] = ST[w.status] || [w.status, 'var(--line)', 'var(--ink)'];
-    return `<div class="wrow"><b>${fmt(w.amount)} Rbx <small>#${w.id}</small></b><span class="badge" style="background:${bg};color:${c}">${t}</span><small>${w.roblox ? `${esc(w.roblox)} · ` : ''}${w.at ? fdate(w.at) : ''}</small></div>`;
+    return `<div class="wrow"><b>${fmt(w.amount)} Rbx <small>#${w.id}</small></b><span class="badge" style="background:${bg};color:${c}">${t}</span><small>${w.roblox ? `${esc(w.roblox)} · ` : ''}${w.at ? fdate(w.at) : ''}</small>${w.reason ? `<small style="grid-column:1/-1;color:#FF9AA2">Motivo: ${esc(w.reason)} · se te devolvieron los Rbx</small>` : ''}</div>`;
   }).join('') : '<p class="empty" style="text-align:center">Todavía no has pedido ningún retiro.</p>';
 };
 const openStats = () => {
