@@ -90,7 +90,7 @@ const renderUser = () => {
   $('userChip').innerHTML = me
     ? `<button class="me" id="meBtn" aria-haspopup="menu" aria-controls="menu" aria-expanded="${menuOpen}">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : ''}<b>${esc(me.name)}</b>${chevron}</button>`
     : '<a class="btn dc" href="/api/auth/login">Entrar con Discord</a>';
-  $('menu').hidden = !menuOpen;
+  $('menu').hidden = !menuOpen; document.querySelector('header').classList.toggle('mopen', menuOpen);
   $('loginCard').hidden = !loaded || !!me;
   $('invCount').textContent = fmt(S.invites);
 };
@@ -365,7 +365,7 @@ $('wSend').addEventListener('click', async () => {
 /* ---------- menú de la cuenta (al tocar tu nombre o foto) ---------- */
 const setMenu = (open, focusFirst) => {
   menuOpen = open && !!me;
-  $('menu').hidden = !menuOpen;
+  $('menu').hidden = !menuOpen; document.querySelector('header').classList.toggle('mopen', menuOpen);
   const b = $('meBtn'); if (b) b.setAttribute('aria-expanded', String(menuOpen));
   if (menuOpen) { const m = $('menu'); m.style.right = '0px'; const r = m.getBoundingClientRect(); if (r.left < 8) m.style.right = `${r.left - 8}px`; }
   if (menuOpen && focusFirst) $('menu').querySelector('[role=menuitem]').focus();
