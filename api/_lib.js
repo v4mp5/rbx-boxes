@@ -48,7 +48,8 @@ export const K = {
 };
 
 /* ---------- sesión (cookie firmada, sin datos sensibles) ---------- */
-const SECRET = process.env.SESSION_SECRET || '';
+// Si no hay SESSION_SECRET, se deriva una clave distinta a partir de BOT_API_KEY (así basta con una variable).
+const SECRET = process.env.SESSION_SECRET || (process.env.BOT_API_KEY && process.env.BOT_API_KEY.length >= 32 ? crypto.createHmac('sha256', process.env.BOT_API_KEY).update('rbx-boxes-session').digest('hex') : '');
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const hmac = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
 export const signSession = (data, days = 30) => {
