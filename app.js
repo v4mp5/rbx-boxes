@@ -325,6 +325,28 @@ renderAll(); onResize(); route();
     history.replaceState(null, '', location.pathname + location.hash);
   } }
 refresh().then(() => { renderAll(); if (cur) renderOpen(); });
-setInterval(async () => { if (me && !busy && $('modal').hidden) { await refresh(); renderAll(); } else { countdown(); renderDoors(); } }, 60000);
+setInterval(() => { countdown(); renderDoors(); }, 60000);
+/* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
+let polling = false;
+const poll = async () => {
+  if (!me || busy || polling || document.hidden || !$('modal').hidden || !$('invModal').hidden) return;
+  polling = true;
+  try {
+    const { ok, status, j } = await api('/api/poll');
+    if (status === 401) { applyState(null); renderAll(); return; }
+    if (!ok || busy || (j.coins === S.coins && j.invites === S.invites && j.rbx === S.rbx)) return;
+    const before = S.coins;
+    await refresh();
+    if (busy) return;
+    renderAll(); if (cur) updateOpenBtn();
+    if (S.coins !== before) {
+      countUp($('coins'), before, S.coins);
+      if (S.coins > before) $('coinChip').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], 500);
+    }
+  } finally { polling = false; }
+};
+setInterval(poll, 8000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+addEventListener('focus', poll);
 if (!reduce) requestAnimationFrame(drawSnow);
 }
