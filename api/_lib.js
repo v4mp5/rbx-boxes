@@ -40,11 +40,12 @@ export const redis = async (...cmd) => {
   if (j.error) throw new Error(j.error);
   return j.result;
 };
+// Todas las claves llevan el prefijo "rbx:" para poder compartir la base de datos con otros proyectos.
 export const K = {
-  user: (id) => `user:${id}`,
-  claimed: (id) => `user:${id}:claimed`,
-  hist: (id) => `user:${id}:hist`,
-  invite: (invitee) => `invite:${invitee}`
+  user: (id) => `rbx:user:${id}`,
+  claimed: (id) => `rbx:user:${id}:claimed`,
+  hist: (id) => `rbx:user:${id}:hist`,
+  invite: (invitee) => `rbx:invite:${invitee}`
 };
 
 /* ---------- sesión (cookie firmada, sin datos sensibles) ---------- */
