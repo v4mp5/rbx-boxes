@@ -2,9 +2,9 @@
 const $ = (id) => document.getElementById(id);
 const RAR = [{ n: 'Común', c: '#E8EEF8' }, { n: 'Raro', c: '#7FD3FF' }, { n: 'Épico', c: '#3DCB7A' }, { n: 'Legendario', c: '#FFC93C' }];
 const GIFTS = {
-  basico: { name: 'Regalo básico', price: 100, col: ['#E63946', '#A8202C', '#F25563', '#1F9D5A', '#3DCB7A', '#146B3D'], btn: ['var(--red)', 'var(--redD)', '#fff'], items: [[5, 50], [8, 40], [15, 7], [40, 3]] },
-  epico: { name: 'Regalo épico', price: 300, col: ['#1F9D5A', '#146B3D', '#2DB86C', '#FFC93C', '#FFD86B', '#C9951A'], btn: ['var(--grn)', 'var(--grnD)', '#fff'], items: [[15, 60], [35, 28], [50, 10], [80, 2]] },
-  legendario: { name: 'Regalo legendario', price: 1000, col: ['#FFC93C', '#C9951A', '#FFD86B', '#E63946', '#F25563', '#A8202C'], btn: ['var(--gold)', 'var(--goldD)', '#0E1A33'], items: [[70, 69], [125, 25], [160, 3.5], [250, 2.5]] }
+  basico: { name: 'Regalo básico', price: 100, col: ['#E63946', '#A8202C', '#F25563', '#1F9D5A', '#3DCB7A', '#146B3D'], btn: ['var(--red)', 'var(--redD)', '#fff'], items: [[5, 78], [8, 19], [15, 2.2], [40, 0.8]] },
+  epico: { name: 'Regalo épico', price: 300, col: ['#1F9D5A', '#146B3D', '#2DB86C', '#FFC93C', '#FFD86B', '#C9951A'], btn: ['var(--grn)', 'var(--grnD)', '#fff'], items: [[15, 88], [35, 9], [50, 2.3], [80, 0.7]] },
+  legendario: { name: 'Regalo legendario', price: 1000, col: ['#FFC93C', '#C9951A', '#FFD86B', '#E63946', '#F25563', '#A8202C'], btn: ['var(--gold)', 'var(--goldD)', '#0E1A33'], items: [[40, 72], [90, 22], [150, 3.5], [250, 2.5]] }
 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt = (n) => n.toLocaleString('es-MX');
