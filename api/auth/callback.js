@@ -36,6 +36,11 @@ export default async function handler(req, res) {
     const name = String(u.global_name || u.username || 'Jugador').slice(0, 40);
     const avatar = u.avatar && /^(a_)?[0-9a-f]{32}$/.test(u.avatar) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64` : '';
     await redis('HSET', K.user(u.id), 'name', name, 'avatar', avatar);
+    // Solo para los admins (detectar join x join): país de la conexión (lo da Vercel) e idioma de su Discord. No se guarda la IP.
+    const country = String(req.headers['x-vercel-ip-country'] || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+    const locale = String(u.locale || '').replace(/[^\w-]/g, '').slice(0, 10);
+    const extra = [...(country ? ['country', country] : []), ...(locale ? ['locale', locale] : [])];
+    if (extra.length) await redis('HSET', K.user(u.id), ...extra, 'seenAt', Date.now()).catch(() => {});
     await redis('HSETNX', K.user(u.id), 'coins', 0);
   } catch (e) { return back('base_de_datos', e.message); }
   const sess = signSession({ id: u.id });
