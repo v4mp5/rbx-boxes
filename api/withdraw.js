@@ -1,4 +1,4 @@
-import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, userState, publicConfig } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, userState, publicConfig, logEvent, who } from './_lib.js';
 import { getWebhook, postWd } from './_wd.js';
 
 // POST /api/withdraw { amount, roblox } → pide un retiro de Rbx.
@@ -71,6 +71,7 @@ export default async function handler(req, res) {
       await redis('EVAL', REFUND, 2, K.user(s.id), K.wd(id)).catch(() => {});
       return send(res, 502, { error: 'No se pudo enviar la solicitud a Discord. No se te descontó nada, intenta de nuevo.' });
     }
+    await logEvent(`💸 ${who(s.id, name)} pidió el retiro #${id}: **${amount} Rbx** para el Roblox ${roblox}${robloxId ? '' : ' (sin verificar)'}`);
     send(res, 200, { ...publicConfig(), withdrawal: { id, amount, roblox, displayName: found ? found.displayName : '' }, ...(await userState(s.id)) });
   } catch (e) { send(res, 500, { error: 'No se pudo hacer el retiro, intenta de nuevo' }); }
 }

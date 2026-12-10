@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { send, redis } from '../_lib.js';
+import { send, redis, logEvent, who } from '../_lib.js';
 import { WEBHOOK_KEY, isWebhook, readWd, editWd } from '../_wd.js';
 
 // POST /api/bot/withdrawal — solo para el bot de Discord (clave secreta BOT_API_KEY).
@@ -50,6 +50,9 @@ export default async function handler(req, res) {
     if (r === -2 || !w) return send(res, 404, { error: `No existe el retiro #${id}` });
     if (r === -1) return send(res, 409, { error: `El retiro #${id} ya estaba ${w.status}`, withdrawal: w });
     const edited = await editWd(w);
+    await logEvent(b.action === 'accept'
+      ? `✅ Retiro #${id} aceptado por ${who(String(b.by), b.byName)}: ${w.amount} Rbx de ${who(w.uid, w.name)} para ${w.roblox}`
+      : `❌ Retiro #${id} rechazado por ${who(String(b.by), b.byName)}: ${w.amount} Rbx devueltos a ${who(w.uid, w.name)} · motivo: ${reason}`);
     send(res, 200, { ok: true, edited, withdrawal: w });
   } catch (e) { send(res, 500, { error: 'Error de base de datos' }); }
 }

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { send, redis, K, INVITE_REWARD, EARLY_LEAVE_PENALTY } from '../_lib.js';
+import { send, redis, K, INVITE_REWARD, EARLY_LEAVE_PENALTY, logEvent } from '../_lib.js';
 
 // POST /api/bot/invite — solo para el bot de Discord (clave secreta BOT_API_KEY).
 // { action: "valid" | "early_leave", inviterId, inviteeId }
@@ -32,6 +32,9 @@ export default async function handler(req, res) {
   if (!['valid', 'early_leave'].includes(action) || !snow.test(inviterId) || !snow.test(inviteeId) || inviterId === inviteeId) return send(res, 400, { error: 'Datos no válidos' });
   try {
     const changed = await redis('EVAL', LUA, 2, K.invite(inviteeId), K.user(inviterId), action, inviterId, INVITE_REWARD, EARLY_LEAVE_PENALTY);
+    if (changed === 1) await logEvent(action === 'valid'
+      ? `👥 <@${inviterId}> ganó **+${INVITE_REWARD} monedas** por invitar a <@${inviteeId}>`
+      : `🚪 <@${inviterId}> perdió **-${EARLY_LEAVE_PENALTY} monedas**: <@${inviteeId}> se salió antes de 3 días`);
     send(res, 200, { ok: true, changed: changed === 1 });
   } catch (e) { send(res, 500, { error: 'Error de base de datos' }); }
 }

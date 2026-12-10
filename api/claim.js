@@ -1,4 +1,4 @@
-import { readSession, sameOrigin, send, redis, K, mxToday, canClaim, dayReward, userState, publicConfig } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, mxToday, canClaim, dayReward, userState, publicConfig, logEvent, who } from './_lib.js';
 
 // POST /api/claim { day } → abre la puerta del calendario de adviento (una sola vez).
 const LUA = `if redis.call('SADD', KEYS[1], ARGV[1]) == 1 then
@@ -17,6 +17,8 @@ export default async function handler(req, res) {
   try {
     const r = await redis('EVAL', LUA, 2, K.claimed(s.id), K.user(s.id), `${t.y}-${day}`, dayReward(day));
     if (r === -1) return send(res, 409, { error: 'Ya abriste esta puerta' });
-    send(res, 200, { ...publicConfig(), reward: dayReward(day), ...(await userState(s.id)) });
+    const st = await userState(s.id);
+    await logEvent(`📅 ${who(s.id, st.user.name)} abrió la puerta del día ${day}: +${dayReward(day)} monedas (tiene ${st.coins})`);
+    send(res, 200, { ...publicConfig(), reward: dayReward(day), ...st });
   } catch (e) { send(res, 500, { error: 'No se pudo abrir la puerta, intenta de nuevo' }); }
 }

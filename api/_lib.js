@@ -103,3 +103,20 @@ export const userState = async (id) => {
   };
 };
 export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD, withdrawMin: WITHDRAW_MIN });
+
+/* ---------- Logs para admins: cada evento importante se manda a un webhook de Discord ----------
+   La URL va en la variable de Vercel DISCORD_LOGS_WEBHOOK (no en el código, porque el repo es público).
+   Si no está puesta o Discord falla, no pasa nada: el juego sigue igual. */
+const LOG_URL = () => { const u = String(process.env.DISCORD_LOGS_WEBHOOK || '').trim(); return /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(u) ? u : ''; };
+export const who = (id, name) => `<@${id}> (${String(name || 'Jugador').replace(/[*_`~|>\\]/g, '').slice(0, 40)})`;
+export const logEvent = async (text) => {
+  const url = LOG_URL();
+  if (!url) return;
+  try {
+    await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'Rbx Boxes · Logs', content: String(text).slice(0, 1900), allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(2500)
+    });
+  } catch { /* los logs nunca deben romper el juego */ }
+};

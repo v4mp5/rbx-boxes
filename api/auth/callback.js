@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { SITE, cookie, getCookie, signSession, redis, K } from '../_lib.js';
+import { SITE, cookie, getCookie, signSession, redis, K, logEvent, who } from '../_lib.js';
 
 const env = (k) => String(process.env[k] || '').trim().replace(/^["']|["']$/g, '');
 
@@ -41,6 +41,7 @@ export default async function handler(req, res) {
     const locale = String(u.locale || '').replace(/[^\w-]/g, '').slice(0, 10);
     const extra = [...(country ? ['country', country] : []), ...(locale ? ['locale', locale] : [])];
     if (extra.length) await redis('HSET', K.user(u.id), ...extra, 'seenAt', Date.now()).catch(() => {});
+    await logEvent(`🔑 ${who(u.id, name)} entró a la página · país ${country || '?'} · Discord en ${locale || '?'}`);
     await redis('HSETNX', K.user(u.id), 'coins', 0);
   } catch (e) { return back('base_de_datos', e.message); }
   const sess = signSession({ id: u.id });

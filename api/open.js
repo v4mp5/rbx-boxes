@@ -1,4 +1,5 @@
-import { readSession, sameOrigin, send, redis, K, GIFTS, isGift, pickTier, userState, publicConfig } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, GIFTS, isGift, pickTier, userState, publicConfig, logEvent, who } from './_lib.js';
+const GIFT_NAMES = { basico: 'Regalo básico', epico: 'Regalo épico', legendario: 'Regalo legendario' };
 
 // POST /api/open { gift } → el servidor elige el premio y actualiza el saldo de forma atómica.
 const LUA = `local c = tonumber(redis.call('HGET', KEYS[1], 'coins') or '0')
@@ -27,6 +28,9 @@ export default async function handler(req, res) {
   try {
     const r = await redis('EVAL', LUA, 2, K.user(s.id), K.hist(s.id), GIFTS[gift].price, value, tier, JSON.stringify({ k: gift, t: tier, v: value, at: Date.now() }));
     if (r === -1) return send(res, 400, { error: 'No te alcanzan las monedas' });
-    send(res, 200, { ...publicConfig(), result: { gift, tier, value }, ...(await userState(s.id)) });
+    const st = await userState(s.id);
+    const rare = ['', '', '✨ ', '🌟 '][tier] || '';
+    await logEvent(`🎁 ${who(s.id, st.user.name)} abrió ${GIFT_NAMES[gift] || gift} (${GIFTS[gift].price} monedas) → ${rare}**${value} Rbx** (premio ${tier + 1} de 4)`);
+    send(res, 200, { ...publicConfig(), result: { gift, tier, value }, ...st });
   } catch (e) { send(res, 500, { error: 'No se pudo abrir el regalo, intenta de nuevo' }); }
 }
