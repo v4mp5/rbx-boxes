@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import { readSession, sameOrigin, send, redis, K, userState, publicConfig } from './_lib.js';
 
 // Mines: cuadrícula de 5×5 con 1 a 24 minas. Se apuesta con monedas.
-// Pago al cobrar = apuesta × 0.8 × (probabilidad inversa de haber llegado hasta ahí), con tope de 5,000 monedas.
+// Pago al cobrar = apuesta × 0.84 × (probabilidad inversa de haber llegado hasta ahí), con tope de 5,000 monedas.
 // Las minas se eligen en el servidor al empezar y no se mandan al navegador hasta que la partida termina.
-export const MINES = { min: 10, max: 500, edge: 0.2, cap: 5000, size: 25 };
+export const MINES = { min: 10, max: 500, edge: 0.16, cap: 5000, size: 25 };
 const GAME = (id) => `rbx:mines:${id}`;
 
 // Multiplicador y pago (en Lua, para que todo pase en un solo paso en la base de datos)

@@ -413,7 +413,7 @@ $('menu').addEventListener('click', (e) => {
 });
 
 /* ---------- Mines navideño: 5×5 regalos; gemas suben el multiplicador, el carbón te hace perder ---------- */
-let MC = { min: 10, max: 500, edge: 0.2, cap: 5000 }, MG = null, mBusy = false;
+let MC = { min: 10, max: 500, edge: 0.16, cap: 5000 }, MG = null, mBusy = false;
 const mMult = (m, k) => { let p = 1; for (let i = 0; i < k; i++) p = p * (25 - i) / (25 - m - i); return (1 - MC.edge) * p; };
 const mxf = (v) => `x${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}`;
 const TILE_COL = [['#E63946', '#A8202C', '#FFC93C'], ['#1F9D5A', '#146B3D', '#FFD86B'], ['#2F6FD6', '#1D4C9C', '#F5F9FF'], ['#C9951A', '#8E6A10', '#E63946']];
