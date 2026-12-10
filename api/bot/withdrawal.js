@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     if (r === -1) return send(res, 409, { error: `El retiro #${id} ya estaba ${w.status}`, withdrawal: w });
     const edited = await editWd(w);
     await logEvent(b.action === 'accept'
-      ? `✅ Retiro #${id} aceptado por ${who(String(b.by), b.byName)}: ${w.amount} Rbx de ${who(w.uid, w.name)} para ${w.roblox}`
+      ? `✅ Retiro #${id} aceptado por ${who(String(b.by), b.byName)}: ${w.fast === '1' ? `⚡ ${w.net} Rbx (rápido)` : `${w.amount} Rbx`} de ${who(w.uid, w.name)} para ${w.roblox}`
       : `❌ Retiro #${id} rechazado por ${who(String(b.by), b.byName)}: ${w.amount} Rbx devueltos a ${who(w.uid, w.name)} · motivo: ${reason}`);
     send(res, 200, { ok: true, edited, withdrawal: w });
   } catch (e) { send(res, 500, { error: 'Error de base de datos' }); }

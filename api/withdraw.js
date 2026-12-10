@@ -1,4 +1,4 @@
-import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, userState, publicConfig, logEvent, who } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, FAST_MIN, FAST_FEE, userState, publicConfig, logEvent, who } from './_lib.js';
 import { getWebhook, postWd } from './_wd.js';
 
 // POST /api/withdraw { amount, roblox } → pide un retiro de Rbx.
@@ -13,7 +13,7 @@ if rbx < amt then return -1 end
 local id = redis.call('INCR', KEYS[2])
 redis.call('HINCRBY', KEYS[1], 'rbx', -amt)
 redis.call('HINCRBY', KEYS[1], 'withdrawn', amt)
-redis.call('HSET', 'rbx:wd:' .. id, 'uid', ARGV[2], 'name', ARGV[3], 'roblox', ARGV[4], 'robloxId', ARGV[5], 'amount', amt, 'status', 'pendiente', 'at', ARGV[6])
+redis.call('HSET', 'rbx:wd:' .. id, 'uid', ARGV[2], 'name', ARGV[3], 'roblox', ARGV[4], 'robloxId', ARGV[5], 'amount', amt, 'status', 'pendiente', 'at', ARGV[6], 'fast', ARGV[7], 'net', ARGV[8])
 redis.call('LPUSH', KEYS[3], id)
 redis.call('LPUSH', KEYS[4], id)
 return id`;
@@ -51,7 +51,10 @@ export default async function handler(req, res) {
 
   const amount = Number(req.body && req.body.amount);
   const username = String((req.body && req.body.roblox) || '').trim();
-  if (!Number.isInteger(amount) || amount < WITHDRAW_MIN || amount > 1e6) return send(res, 400, { error: `El mínimo para retirar es ${WITHDRAW_MIN} Rbx` });
+  const fast = Boolean(req.body && req.body.fast);
+  const min = fast ? FAST_MIN : WITHDRAW_MIN;
+  if (!Number.isInteger(amount) || amount < min || amount > 1e6) return send(res, 400, { error: `El mínimo para ${fast ? 'el retiro rápido' : 'retirar'} es ${min} Rbx` });
+  const net = fast ? Math.floor(amount * (1 - FAST_FEE)) : amount; // lo que se le manda a la persona
   if (!USER_RE.test(username)) return send(res, 400, { error: 'Ese no es un nombre de usuario de Roblox válido' });
 
   const found = await findRoblox(username);
@@ -62,16 +65,18 @@ export default async function handler(req, res) {
   try {
     const name = String((await redis('HGET', K.user(s.id), 'name')) || 'Jugador');
     const at = Date.now();
-    const id = await redis('EVAL', CREATE, 4, K.user(s.id), K.wdSeq, K.userWd(s.id), K.wdAll, amount, s.id, name, roblox, robloxId, at);
+    const id = await redis('EVAL', CREATE, 4, K.user(s.id), K.wdSeq, K.userWd(s.id), K.wdAll, amount, s.id, name, roblox, robloxId, at, fast ? 1 : 0, net);
     if (id === -1) return send(res, 400, { error: 'No tienes suficientes Rbx' });
     try {
-      const msg = await postWd(hook, { id, uid: s.id, name, roblox, robloxId, amount, at, status: 'pendiente' });
+      const msg = await postWd(hook, { id, uid: s.id, name, roblox, robloxId, amount, at, status: 'pendiente', fast: fast ? '1' : '0', net });
       await redis('HSET', K.wd(id), 'msg', msg, 'hook', hook.src).catch(() => {});
     } catch (e) {
       await redis('EVAL', REFUND, 2, K.user(s.id), K.wd(id)).catch(() => {});
       return send(res, 502, { error: 'No se pudo enviar la solicitud a Discord. No se te descontó nada, intenta de nuevo.' });
     }
-    await logEvent(`💸 ${who(s.id, name)} pidió el retiro #${id}: **${amount} Rbx** para el Roblox ${roblox}${robloxId ? '' : ' (sin verificar)'}`);
-    send(res, 200, { ...publicConfig(), withdrawal: { id, amount, roblox, displayName: found ? found.displayName : '' }, ...(await userState(s.id)) });
+    await logEvent(fast
+      ? `⚡ **RETIRO RÁPIDO #${id}** · ${who(s.id, name)} · enviar **${net} Rbx** al Roblox ${roblox}${robloxId ? '' : ' (sin verificar)'} (pidió ${amount}, comisión 15%: ${amount - net})`
+      : `💸 ${who(s.id, name)} pidió el retiro #${id}: **${amount} Rbx** para el Roblox ${roblox}${robloxId ? '' : ' (sin verificar)'}`);
+    send(res, 200, { ...publicConfig(), withdrawal: { id, amount, net, fast, roblox, displayName: found ? found.displayName : '' }, ...(await userState(s.id)) });
   } catch (e) { send(res, 500, { error: 'No se pudo hacer el retiro, intenta de nuevo' }); }
 }

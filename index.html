@@ -350,6 +350,12 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .wderr{margin:0;min-height:1.5em;color:#FF9AA2;font-weight:600;text-align:center}
 .wdone{display:flex;flex-direction:column;align-items:center;gap:12px}
 .wdf[hidden],.wdone[hidden]{display:none}
+.wtype{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wtype button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font:600 17px Fredoka,system-ui,sans-serif;cursor:pointer;text-align:left}
+.wtype button small{color:var(--mut);font-size:13px;font-weight:500}
+.wtype button[aria-checked="true"]{border-color:var(--gold);background:#1B2C52}
+.wtype button[data-fast="1"][aria-checked="true"]{border-color:#FF7A3D}
+.wnet{margin:0;text-align:center;color:#D4E2FF;min-height:1.3em}
 .wdbal{display:inline-flex;align-items:center;gap:8px;font-size:18px;color:#D4E2FF}
 </style>
 <div class="modal" id="wdModal" hidden>
@@ -357,6 +363,10 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
     <div class="ribbon num" id="wTitle">Retirar Rbx</div>
     <div id="wForm" class="wdf">
       <div class="wdbal" style="align-self:center"><span id="wGem"></span>Tienes <b class="num" id="wHave" style="font-size:26px;color:#3DCB7A">0</b> Rbx</div>
+      <div class="wtype" role="radiogroup" aria-label="Tipo de retiro">
+        <button type="button" role="radio" aria-checked="true" data-fast="0"><b>Normal</b><small>Tarda 24–48 h · sin comisión</small></button>
+        <button type="button" role="radio" aria-checked="false" data-fast="1"><b>⚡ Rápido</b><small>Prioridad · comisión 15% · mín. 12</small></button>
+      </div>
       <label for="wAmt">¿Cuántos Rbx quieres retirar?
         <span class="row"><input id="wAmt" type="number" inputmode="numeric" min="10" step="1" placeholder="Mínimo 10" autocomplete="off"><button type="button" class="btn all" id="wAll">Todo</button></span>
       </label>
@@ -364,6 +374,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
         <input id="wUser" type="text" maxlength="20" placeholder="Ej. Builderman" autocomplete="off" autocapitalize="off" spellcheck="false">
         <small>El nombre de usuario (no el apodo). Lo revisamos antes de enviar.</small>
       </label>
+      <p class="wnet" id="wNet"></p>
       <p class="wderr" id="wErr" role="alert"></p>
       <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px">
         <button class="btn" id="wSend" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Enviar solicitud</button>

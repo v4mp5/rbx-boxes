@@ -30,7 +30,7 @@ export const wdMessage = (w, withButtons) => {
   const st = STATUS[w.status] || STATUS.pendiente;
   const roblox = w.robloxId ? `[${w.roblox}](https://www.roblox.com/users/${w.robloxId}/profile)` : `${w.roblox} (sin verificar)`;
   const fields = [
-    { name: 'Cantidad', value: `**${fmt(w.amount)} Rbx**`, inline: true },
+    { name: w.fast === '1' ? 'Enviar' : 'Cantidad', value: w.fast === '1' ? `**${fmt(w.net)} Rbx**\n(pidió ${fmt(w.amount)}, −15%)` : `**${fmt(w.amount)} Rbx**`, inline: true },
     { name: 'Roblox', value: roblox, inline: true },
     { name: 'Discord', value: `<@${w.uid}> (${w.name})`, inline: false },
     { name: 'Estado', value: st.text(w), inline: true }
@@ -39,7 +39,7 @@ export const wdMessage = (w, withButtons) => {
   const msg = {
     username: 'Rbx Boxes',
     allowed_mentions: { parse: [] },
-    embeds: [{ title: `💸 Solicitud de retiro #${w.id}`, color: st.color, fields, timestamp: new Date(Number(w.at)).toISOString() }],
+    embeds: [{ title: w.fast === '1' ? `⚡ Retiro RÁPIDO #${w.id}` : `💸 Solicitud de retiro #${w.id}`, color: w.fast === '1' && w.status === 'pendiente' ? 0xFF7A3D : st.color, fields, timestamp: new Date(Number(w.at)).toISOString() }],
     components: []
   };
   if (withButtons && w.status === 'pendiente') {

@@ -28,7 +28,7 @@ let P = { muted: false, fast: false };
 try { localStorage.removeItem('rbxBoxes'); localStorage.removeItem('rbxBoxes.v2'); const p = JSON.parse(localStorage.getItem('rbxBoxes.prefs') || '{}'); P = { muted: false, fast: p.fast === true }; } catch (e) {}
 const savePrefs = () => { try { localStorage.setItem('rbxBoxes.prefs', JSON.stringify(P)); } catch (e) {} };
 
-let WMIN = 10;
+let WMIN = 10, FMIN = 12, FFEE = 0.15, wFast = false;
 const EMPTY = { withdrawn: 0, coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, invites: 0 };
 let S = { ...EMPTY }, me = null, loaded = false;
 const applyGifts = (g) => { for (const k of Object.keys(GIFTS)) if (g && g[k] && Array.isArray(g[k].items) && g[k].items.length === 4) { GIFTS[k].price = g[k].price; GIFTS[k].items = g[k].items; } };
@@ -42,7 +42,7 @@ const api = async (path, body) => {
   try {
     const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
     let j = {}; try { j = await r.json(); } catch (e) {}
-    setTime(j.now); applyGifts(j.gifts); if (Number.isInteger(j.withdrawMin)) WMIN = j.withdrawMin;
+    setTime(j.now); applyGifts(j.gifts); if (Number.isInteger(j.withdrawMin)) WMIN = j.withdrawMin; if (Number.isInteger(j.fastMin)) FMIN = j.fastMin; if (typeof j.fastFee === 'number') FFEE = j.fastFee;
     return { ok: r.ok, status: r.status, j };
   } catch (e) { return { ok: false, status: 0, j: { error: 'Sin conexión, revisa tu internet' } }; }
 };
@@ -316,10 +316,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('invM
 $('wGem').innerHTML = gem('#3DCB7A', 22);
 let wdBusy = false;
 const wdCheck = () => {
-  const a = Number($('wAmt').value), u = $('wUser').value.trim();
+  const a = Number($('wAmt').value), u = $('wUser').value.trim(), min = wFast ? FMIN : WMIN;
+  for (const b of document.querySelectorAll('.wtype button')) b.setAttribute('aria-checked', String((b.dataset.fast === '1') === wFast));
+  $('wAmt').min = min; $('wAmt').placeholder = `Mínimo ${min}`;
+  $('wNet').textContent = Number.isInteger(a) && a >= min ? (wFast ? `Recibirás ${fmt(Math.floor(a * (1 - FFEE)))} Rbx (comisión ${fmt(a - Math.floor(a * (1 - FFEE)))})` : `Recibirás ${fmt(a)} Rbx en 24–48 h`) : '';
   let err = '';
-  if (S.rbx < WMIN) err = `Necesitas al menos ${WMIN} Rbx para retirar. ¡Abre regalos para ganar más!`;
-  else if ($('wAmt').value !== '' && (!Number.isInteger(a) || a < WMIN)) err = `El mínimo para retirar es ${WMIN} Rbx`;
+  if (S.rbx < min) err = `Necesitas al menos ${min} Rbx para ${wFast ? 'el retiro rápido' : 'retirar'}. ¡Abre regalos para ganar más!`;
+  else if ($('wAmt').value !== '' && (!Number.isInteger(a) || a < min)) err = `El mínimo para ${wFast ? 'el retiro rápido' : 'retirar'} es ${min} Rbx`;
   else if (a > S.rbx) err = `Solo tienes ${fmt(S.rbx)} Rbx`;
   else if (u && !/^(?=.{3,20}$)[A-Za-z0-9]+(?:_[A-Za-z0-9]+)?$/.test(u)) err = 'Usa tu nombre de usuario de Roblox: 3 a 20 letras, números y como mucho un guion bajo';
   $('wErr').textContent = err;
@@ -339,6 +342,7 @@ $('wCancel').addEventListener('click', closeWd);
 $('wOk').addEventListener('click', closeWd);
 $('wdModal').addEventListener('click', (e) => { if (e.target === $('wdModal')) closeWd(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('wdModal').hidden) closeWd(); });
+document.querySelector('.wtype').addEventListener('click', (e) => { const b = e.target.closest('[data-fast]'); if (!b) return; wFast = b.dataset.fast === '1'; wdCheck(); });
 $('wAll').addEventListener('click', () => { $('wAmt').value = S.rbx; wdCheck(); $('wUser').focus(); });
 $('wAmt').addEventListener('input', wdCheck);
 $('wUser').addEventListener('input', wdCheck);
@@ -347,14 +351,14 @@ $('wSend').addEventListener('click', async () => {
   if (wdBusy) return;
   wdBusy = true; $('wSend').textContent = 'Enviando…'; wdCheck();
   const before = S.rbx;
-  const { ok, j } = await api('/api/withdraw', { amount: Number($('wAmt').value), roblox: $('wUser').value.trim() });
+  const { ok, j } = await api('/api/withdraw', { amount: Number($('wAmt').value), roblox: $('wUser').value.trim(), fast: wFast });
   wdBusy = false; $('wSend').textContent = 'Enviar solicitud';
   if (!ok) { if (j.user) { applyState(j); renderAll(); $('wHave').textContent = fmt(S.rbx); } wdCheck(); $('wErr').textContent = j.error || 'No se pudo enviar la solicitud'; return; }
   applyState(j); renderAll();
   countUp($('rbx'), before, S.rbx);
   const w = j.withdrawal;
-  $('wDoneAmt').textContent = fmt(w.amount);
-  $('wDoneSub').textContent = `Solicitud #${w.id} enviada para ${w.roblox}${w.displayName && w.displayName !== w.roblox ? ` (${w.displayName})` : ''}.`;
+  $('wDoneAmt').textContent = fmt(w.fast ? w.net : w.amount);
+  $('wDoneSub').textContent = `${w.fast ? '⚡ Retiro rápido' : 'Solicitud'} #${w.id} enviada para ${w.roblox}${w.displayName && w.displayName !== w.roblox ? ` (${w.displayName})` : ''}.${w.fast ? '' : ' Tarda 24–48 h.'}`;
   $('wTitle').textContent = '¡Solicitud enviada!';
   $('wForm').hidden = true; $('wDone').hidden = false; $('wOk').focus();
   $('wAmt').value = ''; $('wUser').value = '';
@@ -392,7 +396,7 @@ const openWds = async () => {
   if (!ok) { $('wdsList').innerHTML = `<p class="empty" style="text-align:center">${esc(j.error || 'No se pudieron cargar tus retiros')}</p>`; return; }
   $('wdsList').innerHTML = j.withdrawals.length ? j.withdrawals.map((w) => {
     const [t, bg, c] = ST[w.status] || [w.status, 'var(--line)', 'var(--ink)'];
-    return `<div class="wrow"><b>${fmt(w.amount)} Rbx <small>#${w.id}</small></b><span class="badge" style="background:${bg};color:${c}">${t}</span><small>${w.roblox ? `${esc(w.roblox)} · ` : ''}${w.at ? fdate(w.at) : ''}</small>${w.reason ? `<small style="grid-column:1/-1;color:#FF9AA2">Motivo: ${esc(w.reason)} · se te devolvieron los Rbx</small>` : ''}</div>`;
+    return `<div class="wrow"><b>${w.fast ? '⚡ ' : ''}${fmt(w.fast ? w.net : w.amount)} Rbx <small>#${w.id}${w.fast ? ` · rápido (pediste ${fmt(w.amount)})` : ''}</small></b><span class="badge" style="background:${bg};color:${c}">${t}</span><small>${w.roblox ? `${esc(w.roblox)} · ` : ''}${w.at ? fdate(w.at) : ''}</small>${w.reason ? `<small style="grid-column:1/-1;color:#FF9AA2">Motivo: ${esc(w.reason)} · se te devolvieron los Rbx</small>` : ''}</div>`;
   }).join('') : '<p class="empty" style="text-align:center">Todavía no has pedido ningún retiro.</p>';
 };
 const openStats = () => {

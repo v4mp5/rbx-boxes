@@ -11,6 +11,8 @@ export const GIFTS = {
 export const INVITE_REWARD = 100;
 export const EARLY_LEAVE_PENALTY = 50; // si la persona invitada se sale antes de 3 días
 export const WITHDRAW_MIN = 10; // mínimo de Rbx por solicitud de retiro
+export const FAST_MIN = 12; // retiro rápido: mínimo de Rbx
+export const FAST_FEE = 0.15; // retiro rápido: comisión (se recibe el 85 %)
 export const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);
 export const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) / 5) * 5);
 // Solo la puerta del día; las del 1 al 6 de dic. 2026 se pueden reclamar después (excepción única).
@@ -102,7 +104,7 @@ export const userState = async (id) => {
     hist: (hist || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean)
   };
 };
-export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD, withdrawMin: WITHDRAW_MIN });
+export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD, withdrawMin: WITHDRAW_MIN, fastMin: FAST_MIN, fastFee: FAST_FEE });
 
 /* ---------- Logs para admins: cada evento importante se manda a un webhook de Discord ----------
    La URL va en la variable de Vercel DISCORD_LOGS_WEBHOOK (no en el código, porque el repo es público).
