@@ -408,8 +408,100 @@ $('menu').addEventListener('click', (e) => {
   if (act === 'wd') openWd();
   else if (act === 'wds') openWds();
   else if (act === 'stats') openStats();
+  else if (act === 'mines') $('mines').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   else if (act === 'inv') { if (location.hash === '#invites' && !cur) $('invites').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); else location.hash = 'invites'; }
 });
+
+/* ---------- Mines navideño: 5×5 regalos; gemas suben el multiplicador, el carbón te hace perder ---------- */
+let MC = { min: 10, max: 500, edge: 0.2, cap: 5000 }, MG = null, mBusy = false;
+const mMult = (m, k) => { let p = 1; for (let i = 0; i < k; i++) p = p * (25 - i) / (25 - m - i); return (1 - MC.edge) * p; };
+const mxf = (v) => `x${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}`;
+const TILE_COL = [['#E63946', '#A8202C', '#FFC93C'], ['#1F9D5A', '#146B3D', '#FFD86B'], ['#2F6FD6', '#1D4C9C', '#F5F9FF'], ['#C9951A', '#8E6A10', '#E63946']];
+const coal = `<svg class="ic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="38" r="20" fill="#1B1B22"/><circle cx="25" cy="31" r="6" fill="#3A3A46"/><rect x="27" y="12" width="10" height="9" rx="2" fill="#8E8E9A"/><path d="M37 14c6-6 10-3 12 1" stroke="#C9951A" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="50" cy="15" r="4" fill="#FF7A3D"/><circle cx="50" cy="15" r="2" fill="#FFD86B"/></svg>`;
+const mInit = () => {
+  $('mGrid').innerHTML = Array.from({ length: 25 }, (_, i) => { const [c, d, r] = TILE_COL[[0, 1, 2, 3, 1, 2, 0, 3, 2, 0, 3, 1, 2, 0, 1, 3, 1, 3, 0, 2, 0, 2, 1, 3, 0][i]]; return `<button class="tile" data-t="${i}" style="--tc:${c};--td:${d};--rb:${r}" aria-label="Regalo ${i + 1}"><span class="bow"></span></button>`; }).join('');
+};
+const mBetVal = () => Math.max(MC.min, Math.min(MC.max, Math.floor(Number($('mBet').value) || MC.min)));
+const mMinesVal = () => Number($('mMines').value);
+const mRender = () => {
+  const on = MG && MG.status === 'on';
+  $('mn').classList.toggle('idle', !on);
+  const m = on ? MG.m : mMinesVal(), k = on ? MG.k : 0;
+  if (on) { $('mBet').value = MG.bet; $('mMines').value = MG.m; }
+  $('mMinesVal').textContent = m;
+  for (const b of $('mChips').children) b.setAttribute('aria-pressed', String(Number(b.dataset.m) === m));
+  for (const el of [$('mBet'), $('mHalf'), $('mDouble'), $('mMines'), $('mLess'), $('mMore'), ...$('mChips').children]) el.disabled = on;
+  const rev = new Set(MG ? MG.rev : []), mines = new Set(MG && MG.mines ? MG.mines : []);
+  for (const t of $('mGrid').children) {
+    const i = Number(t.dataset.t), isRev = rev.has(i), isMine = mines.has(i), ended = MG && MG.status !== 'on';
+    t.classList.toggle('open', isRev || (ended && (isMine || true)));
+    t.classList.toggle('boom', ended && isMine);
+    t.classList.toggle('ghost', ended && !isRev && !(MG.hit === i));
+    t.innerHTML = isRev ? gem('#3DCB7A', 40).replace('<svg', '<svg class="ic"') : ended ? (isMine ? coal : gem('#7FD3FF', 40).replace('<svg', '<svg class="ic"')) : '<span class="bow"></span>';
+    t.disabled = !on || isRev || mBusy;
+    t.setAttribute('aria-label', isRev ? `Regalo ${i + 1}: gema` : ended ? `Regalo ${i + 1}: ${isMine ? 'carbón' : 'gema'}` : `Regalo ${i + 1}`);
+  }
+  if (on) {
+    $('mNowLbl').textContent = k ? `${k} gema${k === 1 ? '' : 's'} · ganancia actual` : 'Elige un regalo';
+    $('mNow').textContent = k ? `${mxf(MG.mult)} · ${fmt(MG.payout)}` : `Apuesta ${fmt(MG.bet)}`;
+    $('mNext').textContent = MG.next ? `Siguiente: ${mxf(MG.next)}` : '¡Ya no quedan regalos seguros!';
+    $('mMain').textContent = k ? `Cobrar ${fmt(MG.payout)}` : 'Elige un regalo';
+    $('mMain').disabled = !k || mBusy;
+    $('mMain').style.cssText = '--b:#3DCB7A;--bd:#1F9D5A;--t:#0E1A33';
+    $('mRand').hidden = false; $('mRand').disabled = mBusy;
+  } else {
+    $('mNowLbl').textContent = 'Primera casilla';
+    $('mNow').textContent = mxf(mMult(m, 1));
+    $('mNext').textContent = `Gana hasta ${fmt(MC.cap)} monedas por partida`;
+    $('mMain').textContent = me ? `Jugar ${fmt(mBetVal())}` : 'Entra con Discord para jugar';
+    $('mMain').disabled = mBusy;
+    $('mMain').style.cssText = '--b:var(--gold);--bd:var(--goldD);--t:#0E1A33';
+    $('mRand').hidden = true;
+  }
+};
+const mApply = (j) => { if (j.config) MC = { ...MC, ...j.config }; if ('game' in j) MG = j.game; if (j.user) { const before = S.coins; applyState(j); renderAll(); if (S.coins !== before) countUp($('coins'), before, S.coins); } mRender(); };
+const mLoad = async () => { const { ok, j } = await api('/api/mines'); if (ok) { mApply(j); if (MG && MG.status !== 'on') { MG = null; mRender(); } } };
+const mSend = async (body) => {
+  if (mBusy) return null;
+  mBusy = true; mRender();
+  const r = await api('/api/mines', body);
+  mBusy = false;
+  if (!r.ok) { $('mRes').textContent = r.j.error || 'Algo falló, intenta de nuevo'; $('mRes').style.color = '#FF9AA2'; if (r.j.game !== undefined) MG = r.j.game; mRender(); return null; }
+  mApply(r.j); return r.j;
+};
+$('mMain').addEventListener('click', async () => {
+  if (!me) { location.href = '/api/auth/login'; return; }
+  $('mRes').textContent = '';
+  if (MG && MG.status === 'on') {
+    const j = await mSend({ action: 'cashout' });
+    if (j) { $('mRes').style.color = '#3DCB7A'; $('mRes').textContent = `¡Cobraste ${fmt(j.game.pay)} monedas!`; [784, 988, 1319].forEach((f, i) => tone(f, 0.35, 'triangle', 0.08, i * 0.08)); burst($('mGrid'), ['#3DCB7A', '#FFC93C', '#fff', '#E63946'], 70); }
+    return;
+  }
+  $('mBet').value = mBetVal();
+  if (S.coins < mBetVal()) { $('mRes').style.color = '#FF9AA2'; $('mRes').textContent = 'No tienes suficientes monedas'; return; }
+  const j = await mSend({ action: 'start', bet: mBetVal(), mines: mMinesVal() });
+  if (j) tone(523, 0.15, 'triangle', 0.06);
+});
+const mPick = async (t) => {
+  if (!MG || MG.status !== 'on') return;
+  const j = await mSend({ action: 'reveal', tile: t });
+  if (!j) return;
+  if (j.game.status === 'lost') { $('mRes').style.color = '#FF9AA2'; $('mRes').textContent = '¡Carbón! Perdiste la apuesta'; tone(110, 0.5, 'sawtooth', 0.09); tone(70, 0.6, 'square', 0.05, 0.05); }
+  else if (j.game.status === 'won') { $('mRes').style.color = '#3DCB7A'; $('mRes').textContent = `¡Cobraste ${fmt(j.game.pay)} monedas!`; [784, 988, 1319].forEach((f, i) => tone(f, 0.35, 'triangle', 0.08, i * 0.08)); burst($('mGrid'), ['#3DCB7A', '#FFC93C', '#fff'], 90); }
+  else tone(660 + j.game.k * 40, 0.12, 'sine', 0.07);
+};
+$('mGrid').addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (t && !t.disabled) mPick(Number(t.dataset.t)); });
+$('mRand').addEventListener('click', () => { if (!MG) return; const left = [...Array(25).keys()].filter((i) => !MG.rev.includes(i)); mPick(left[Math.floor(Math.random() * left.length)]); });
+const mSetMines = (v) => { $('mMines').value = Math.max(1, Math.min(24, v)); mRender(); };
+$('mMines').addEventListener('input', mRender);
+$('mLess').addEventListener('click', () => mSetMines(mMinesVal() - 1));
+$('mMore').addEventListener('click', () => mSetMines(mMinesVal() + 1));
+$('mChips').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) mSetMines(Number(b.dataset.m)); });
+$('mHalf').addEventListener('click', () => { $('mBet').value = Math.max(MC.min, Math.floor(mBetVal() / 2)); mRender(); });
+$('mDouble').addEventListener('click', () => { $('mBet').value = Math.min(MC.max, mBetVal() * 2, Math.max(MC.min, S.coins)); mRender(); });
+$('mBet').addEventListener('input', mRender);
+$('mBet').addEventListener('change', () => { $('mBet').value = mBetVal(); mRender(); });
+mInit(); mRender();
 
 const refresh = async () => {
   const { ok, status, j } = await api('/api/me');
@@ -424,7 +516,7 @@ renderAll(); onResize(); route();
     toast(m === 'cancelado' ? 'Cancelaste el inicio de sesión con Discord' : `No se pudo iniciar sesión con Discord, intenta de nuevo${m ? ` (código: ${m})` : ''}`);
     history.replaceState(null, '', location.pathname + location.hash);
   } }
-refresh().then(() => { renderAll(); if (cur) renderOpen(); });
+refresh().then(() => { renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
 setInterval(() => { countdown(); renderDoors(); }, 60000);
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
 let polling = false;

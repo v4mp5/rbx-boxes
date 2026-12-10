@@ -73,6 +73,7 @@ header.mopen{z-index:45}
       <button role="menuitem" data-act="wd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Retirar</button>
       <button role="menuitem" data-act="wds"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Mis retiros</button>
       <button role="menuitem" data-act="stats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Estadísticas</button>
+      <button role="menuitem" data-act="mines"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 6 3-6M12 21L9 9M12 21l3-12"/></svg>Mines</button>
       <button role="menuitem" data-act="inv"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M19 8v6M16 11h6"/></svg>Invitaciones</button>
       <a role="menuitem" href="https://discord.com/channels/1451658326373957808/1529999542303330384" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4.5" height="7" rx="2"/><rect x="17" y="13" width="4.5" height="7" rx="2"/></svg>Soporte</a>
       <hr>
@@ -166,6 +167,66 @@ header.mopen{z-index:45}
 .inv .big .num{font-size:46px;color:#fff}
 .inv ul{margin:0;padding-left:20px;color:#D4E2FF;flex:1 1 320px}.inv li{margin:4px 0}
 </style>
+<style>
+#mines{position:relative;overflow:hidden;background:linear-gradient(180deg,#16285A 0%,#13244A 55%)}
+#mines::before{content:"";position:absolute;inset:0 0 auto 0;height:18px;background:radial-gradient(circle at 14px -4px,#fff 13px,transparent 14px) 0 0/28px 18px repeat-x;opacity:.95;pointer-events:none}
+#mines::after{content:"";position:absolute;right:-30px;top:40px;width:220px;height:220px;background:radial-gradient(circle,rgba(255,201,60,.12),transparent 65%);pointer-events:none}
+.mn{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:24px;align-items:start;position:relative;z-index:1}
+@media (max-width:760px){.mn{grid-template-columns:1fr}.mn .grid{order:-1}}
+.mn .side{display:flex;flex-direction:column;gap:14px;background:#0F1D3D;border-radius:22px;padding:18px;box-shadow:inset 0 0 0 2px var(--line)}
+.mn label,.mn .lbl{display:flex;flex-direction:column;gap:6px;color:var(--mut);font-size:15px}
+.mn .row{display:flex;gap:8px}
+.mn input{flex:1;min-width:0;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);font:600 20px Fredoka,system-ui,sans-serif}
+.mn input:focus{border-color:var(--gold);outline:none}
+.mn .mini{min-height:50px;padding:0 12px;border:0;border-radius:14px;background:var(--p2);color:var(--ink);font:600 16px Fredoka,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #0A1428}
+.mn .mini:active{transform:translateY(3px);box-shadow:0 1px 0 #0A1428}
+.mn .chips{display:flex;flex-wrap:wrap;gap:6px}
+.mn .chips button{min-width:44px;min-height:40px;border:0;border-radius:12px;background:var(--p2);color:var(--mut);font:600 15px Fredoka,system-ui,sans-serif;cursor:pointer}
+.mn .chips button[aria-pressed="true"]{background:var(--red);color:#fff;box-shadow:0 3px 0 var(--redD)}
+.mn .now{background:#13244A;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;box-shadow:inset 0 0 0 2px var(--line)}
+.mn .now b{font-size:28px;color:#3DCB7A}.mn .now small{color:var(--mut);font-size:14px}
+.mn .main{width:100%}
+.mn .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:520px;width:100%;margin:0 auto}
+.tile{position:relative;aspect-ratio:1;border:0;border-radius:18px;cursor:pointer;background:var(--tc,#E63946);box-shadow:0 6px 0 var(--td,#A8202C);transition:transform .12s,box-shadow .12s,filter .12s;overflow:hidden}
+.tile::before,.tile::after{content:"";position:absolute;background:var(--rb,#FFC93C)}
+.tile::before{left:50%;top:0;bottom:0;width:16%;transform:translateX(-50%)}
+.tile::after{top:50%;left:0;right:0;height:16%;transform:translateY(-50%)}
+.tile .bow{position:absolute;left:50%;top:50%;width:34%;height:22%;transform:translate(-50%,-50%);z-index:1}
+.tile .bow::before,.tile .bow::after{content:"";position:absolute;top:0;width:50%;height:100%;border:4px solid var(--rb,#FFC93C);border-radius:50%;box-sizing:border-box}
+.tile .bow::before{left:-6%}.tile .bow::after{right:-6%}
+.tile:hover:not(:disabled){transform:translateY(-4px) rotate(-2deg)}
+.tile:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 var(--td,#A8202C)}
+.tile:disabled{cursor:default}
+.mn.idle .tile:not(.open){filter:saturate(.55) brightness(.8)}
+.tile.open{background:#EAF6FF;box-shadow:0 6px 0 #9CC3E6;display:grid;place-items:center;animation:tpop .28s ease-out}
+.tile.open::before,.tile.open::after,.tile.open .bow{display:none}
+.tile.open.boom{background:#3A1F24;box-shadow:0 6px 0 #1E0F12;animation:tshake .4s}
+.tile.open.ghost{opacity:.45;animation:none}
+.tile .ic{width:58%;height:58%}
+@keyframes tpop{0%{transform:scale(.6)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
+@keyframes tshake{0%,100%{transform:none}20%{transform:translateX(-6px) rotate(-4deg)}40%{transform:translateX(6px) rotate(4deg)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.mn .res{min-height:1.4em;margin:0;text-align:center;font-weight:600}
+@media (prefers-reduced-motion:reduce){.tile,.tile.open,.tile.open.boom{animation:none;transition:none}}
+</style>
+<section class="card" id="mines">
+  <div class="sec-h"><h2>Mines navideño</h2><span>Abre regalos con gemas y cobra antes de encontrar el carbón</span></div>
+  <div class="mn idle" id="mn">
+    <div class="side">
+      <label for="mBet">Apuesta
+        <span class="row"><input id="mBet" type="number" inputmode="numeric" min="10" max="500" step="1" value="10"><button type="button" class="mini" id="mHalf">½</button><button type="button" class="mini" id="mDouble">x2</button></span>
+      </label>
+      <div class="lbl" id="mMinesLbl">Minas: <b id="mMinesVal" style="color:var(--ink);font-size:20px">3</b>
+        <span class="row"><button type="button" class="mini" id="mLess" aria-label="Menos minas">−</button><input id="mMines" type="range" min="1" max="24" step="1" value="3" aria-labelledby="mMinesLbl" style="min-height:auto;padding:0;border:0;background:none;accent-color:var(--red)"><button type="button" class="mini" id="mMore" aria-label="Más minas">+</button></span>
+        <span class="chips" id="mChips"><button type="button" data-m="1">1</button><button type="button" data-m="3">3</button><button type="button" data-m="5">5</button><button type="button" data-m="10">10</button><button type="button" data-m="24">24</button></span>
+      </div>
+      <div class="now" aria-live="polite"><small id="mNowLbl">Primera casilla</small><b class="num" id="mNow">x0.91</b><small id="mNext">Gana hasta 5,000 monedas</small></div>
+      <button class="btn main" id="mMain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Jugar</button>
+      <button class="mini" id="mRand" hidden>Casilla al azar</button>
+      <p class="res" id="mRes" role="status"></p>
+    </div>
+    <div class="grid" id="mGrid" role="grid" aria-label="Cuadrícula de 25 regalos"></div>
+  </div>
+</section>
 <section class="card" id="invites">
   <div class="sec-h"><h2>Invita amigos a Discord</h2><span>Cada invite válida te da <b style="color:var(--gold)">100 monedas</b></span></div>
   <div class="inv">
