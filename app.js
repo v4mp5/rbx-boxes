@@ -755,13 +755,14 @@ const chMsg = (m) => {
   if (m.sys) return `<div class="cm sys"><p>${esc(m.text)}</p></div>`;
   const nm = m.name || 'Jugador', mine = me && me.name === nm && me.avatar === (m.avatar || '');
   const av = m.avatar ? `<img class="av" src="${esc(m.avatar)}" alt="" loading="lazy">` : `<span class="av" style="background:${chColor(nm)}">${esc(([...nm][0] || '?').toUpperCase())}</span>`;
-  return `<div class="cm${mine ? ' mine' : ''}">${av}<div class="bb"><b>${esc(nm)}</b><time>${chTime(m.at)}</time><p>${esc(m.text)}</p></div></div>`;
+  const who = m.p ? `<button class="cav" data-p="${esc(m.p)}" aria-label="Ver estadísticas de ${esc(nm)}">${av}</button>` : av;
+  return `<div class="cm${mine ? ' mine' : ''}">${who}<div class="bb"><b${m.p ? ` class="cname" data-p="${esc(m.p)}"` : ''}>${esc(nm)}</b><time>${chTime(m.at)}</time><p>${esc(m.text)}</p></div></div>`;
 };
 const chAdd = (list) => {
   const box = $('chatList'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const fresh = (list || []).filter((m) => m.id > chLast);
-  if (!chLoaded && !fresh.length) box.innerHTML = '<div class="cm sys"><p>¡Bienvenido! Sé el primero en escribir 🎄</p></div>';
-  if (fresh.length) { if (!chLoaded) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', fresh.map(chMsg).join('')); chLast = fresh[fresh.length - 1].id; }
+  if (!chLoaded && !fresh.length) box.innerHTML = '<div class="cm sys" id="chWelcome"><p>¡Bienvenido! Sé el primero en escribir 🎄</p></div>';
+  if (fresh.length) { if (!chLoaded) box.innerHTML = ''; $('chWelcome')?.remove(); box.insertAdjacentHTML('beforeend', fresh.map(chMsg).join('')); chLast = fresh[fresh.length - 1].id; }
   chLoaded = true;
   while (box.children.length > 120) box.firstElementChild.remove();
   if (atBottom || fresh.some((m) => !m.sys && me && m.name === me.name)) box.scrollTop = box.scrollHeight;
@@ -783,6 +784,20 @@ $('chatBtn').addEventListener('click', () => chSet(!chOpen));
 $('chatX').addEventListener('click', () => { chSet(false); $('chatBtn').focus(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && chOpen && $('chat').contains(document.activeElement)) { chSet(false); $('chatBtn').focus(); } });
 $('chatList').addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return; const sp = document.createElement('span'); sp.className = 'av'; const nm = im.parentElement.querySelector('b')?.textContent || '?'; sp.style.background = chColor(nm); sp.textContent = nm[0].toUpperCase(); im.replaceWith(sp); }, true);
+const openProfile = async (pid) => {
+  $('pfName').textContent = 'Cargando…'; $('pfAv').innerHTML = ''; $('pfStats').innerHTML = '';
+  $('pfModal').hidden = false; $('pfModal').querySelector('[data-close]').focus();
+  const { ok, j } = await api(`/api/chat?p=${encodeURIComponent(pid)}`);
+  if (!ok) { $('pfName').textContent = j.error || 'No se pudieron cargar sus estadísticas'; return; }
+  const p = j.profile;
+  $('pfName').textContent = p.name;
+  $('pfAv').innerHTML = p.avatar ? `<img src="${esc(p.avatar.replace('size=64', 'size=128'))}" alt="">` : `<span style="background:${chColor(p.name)}">${esc(([...p.name][0] || '?').toUpperCase())}</span>`;
+  $('pfStats').innerHTML = [['Regalos abiertos', fmt(p.opened)], ['Rbx ganados', fmt(p.won)], ['Mejor premio', p.best ? `${fmt(p.best)} Rbx` : '—'], ['Rbx retirados', fmt(p.withdrawn)], ['Rondas de Crash', fmt(p.crash)], ['Partidas de Mines', fmt(p.mines)], ['Invites válidas', fmt(p.invites)]]
+    .map(([l, v]) => `<div class="stat"><small>${l}</small><span class="num">${v}</span></div>`).join('');
+};
+$('chatList').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) openProfile(b.dataset.p); });
+$('pfModal').addEventListener('click', (e) => { if (e.target === $('pfModal') || e.target.closest('[data-close]')) $('pfModal').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('pfModal').hidden) { $('pfModal').hidden = true; e.stopPropagation(); } }, true);
 $('chatIn').addEventListener('input', () => { $('chatErr').textContent = ''; });
 $('chatForm').addEventListener('submit', async (e) => {
   e.preventDefault();

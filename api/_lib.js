@@ -62,6 +62,8 @@ const BOTKEY = String(process.env.BOT_API_KEY || '').trim();
 const SECRET = String(process.env.SESSION_SECRET || '').trim() || (BOTKEY.length >= 32 ? crypto.createHmac('sha256', BOTKEY).update('rbx-boxes-session').digest('hex') : '');
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const hmac = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
+/** Número público de un jugador para el chat (no deja ver su ID de Discord). */
+export const publicId = (uid) => crypto.createHmac('sha256', SECRET || 'rbx').update(`pid:${uid}`).digest('base64url').slice(0, 16);
 export const signSession = (data, days = 30) => {
   const body = b64u(JSON.stringify({ ...data, exp: Date.now() + days * 864e5 }));
   return `${body}.${hmac(body)}`;

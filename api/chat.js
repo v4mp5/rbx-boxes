@@ -1,6 +1,7 @@
-import { readSession, sameOrigin, send, redis, K, CHAT, CHAT_PUSH, chatBody } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, CHAT, CHAT_PUSH, chatBody, publicId } from './_lib.js';
 
 // GET /api/chat?after=N → mensajes con número mayor a N (los últimos 50 como máximo).
+// GET /api/chat?p=ID → estadísticas públicas de un jugador (al tocar su foto en el chat).
 // POST /api/chat { text } → manda un mensaje (hay que tener sesión de Discord).
 // Moderación: sin links, groserías tapadas con asteriscos, 1 mensaje cada 3 s y sin repetir el mismo mensaje.
 
@@ -24,6 +25,19 @@ const recent = async () => {
 };
 
 export default async function handler(req, res) {
+  if (req.method === 'GET' && req.query && req.query.p) {
+    const pid = String(req.query.p);
+    if (!/^[\w-]{16}$/.test(pid)) return send(res, 400, { error: 'Jugador no válido' });
+    try {
+      const uid = await redis('GET', `rbx:pid:${pid}`);
+      if (!uid) return send(res, 404, { error: 'No se encontró a este jugador' });
+      const f = ['name', 'avatar', 'opened', 'won', 'best_v', 'invites', 'withdrawn', 'cgames', 'mgames'];
+      const v = await redis('HMGET', K.user(uid), ...f);
+      const o = Object.fromEntries(f.map((k, i) => [k, v[i]]));
+      const n = (k) => parseInt(o[k] || '0', 10) || 0;
+      return send(res, 200, { profile: { name: o.name || 'Jugador', avatar: o.avatar || '', opened: n('opened'), won: n('won'), best: n('best_v'), invites: n('invites'), withdrawn: n('withdrawn'), crash: n('cgames'), mines: n('mgames') }, now: Date.now() });
+    } catch { return send(res, 500, { error: 'No se pudieron cargar sus estadísticas' }); }
+  }
   if (req.method === 'GET') {
     try {
       const after = Math.max(0, parseInt((req.query && req.query.after) || '0', 10) || 0);
@@ -50,7 +64,9 @@ export default async function handler(req, res) {
     const [name, avatar] = await redis('HMGET', K.user(s.id), 'name', 'avatar');
     const av = /^https:\/\/cdn\.discordapp\.com\/avatars\/\d{17,20}\/(a_)?[0-9a-f]{32}\.png\?size=64$/.test(avatar || '') ? avatar : '';
     const nm = String(name || 'Jugador').slice(0, 32);
-    const id = await redis('EVAL', CHAT_PUSH, 2, CHAT.seq, CHAT.list, chatBody({ name: nm, avatar: av, text }), CHAT.keep);
+    const pid = publicId(s.id);
+    await redis('SET', `rbx:pid:${pid}`, s.id, 'EX', 2592000);
+    const id = await redis('EVAL', CHAT_PUSH, 2, CHAT.seq, CHAT.list, chatBody({ name: nm, avatar: av, p: pid, text }), CHAT.keep);
     cache = null;
     send(res, 200, { ok: true, id, messages: (await recent()).filter((m) => m.id > (parseInt(req.body.after, 10) || 0)).slice(-50), now: Date.now() });
   } catch { send(res, 500, { error: 'No se pudo mandar el mensaje' }); }
