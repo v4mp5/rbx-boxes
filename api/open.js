@@ -1,4 +1,4 @@
-import { readSession, sameOrigin, send, redis, K, GIFTS, isGift, pickTier, userState, publicConfig, logEvent, who } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, GIFTS, isGift, pickTier, userState, publicConfig, logEvent, who, chatSystem } from './_lib.js';
 const GIFT_NAMES = { basico: 'Regalo básico', epico: 'Regalo épico', legendario: 'Regalo legendario' };
 
 // POST /api/open { gift } → el servidor elige el premio y actualiza el saldo de forma atómica.
@@ -31,6 +31,7 @@ export default async function handler(req, res) {
     const st = await userState(s.id);
     const rare = ['', '', '✨ ', '🌟 '][tier] || '';
     await logEvent(`🎁 ${who(s.id, st.user.name)} abrió ${GIFT_NAMES[gift] || gift} (${GIFTS[gift].price} monedas) → ${rare}**${value} Rbx** (premio ${tier + 1} de 4)`);
+    if (value >= 50 || tier === 3) await chatSystem(`🎁 ${st.user.name.slice(0, 32)} sacó ${value} Rbx en un ${GIFT_NAMES[gift] || 'regalo'}`);
     send(res, 200, { ...publicConfig(), result: { gift, tier, value }, ...st });
   } catch (e) { send(res, 500, { error: 'No se pudo abrir el regalo, intenta de nuevo' }); }
 }

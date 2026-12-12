@@ -743,6 +743,58 @@ $('crPl').addEventListener('error', (e) => { const im = e.target; if (im.tagName
 addEventListener('resize', () => { if (crRun) crSize(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && crRun) crPoll(); });
 
+/* ---------- Chat navideño (burbuja flotante). Revisa mensajes nuevos cada 2.5 s solo mientras está abierto;
+   cerrado, el aviso de no leídos llega con la consulta normal de monedas. ---------- */
+let chOpen = false, chLast = 0, chTimer = 0, chBusy = false, chSeen = 0, chLoaded = false;
+try { chSeen = Number(localStorage.getItem('rbxBoxes.chatSeen')) || 0; } catch (e) {}
+const chSaveSeen = (n) => { chSeen = Math.max(chSeen, n); try { localStorage.setItem('rbxBoxes.chatSeen', String(chSeen)); } catch (e) {} };
+const chBadge = (latest) => { const n = Math.max(0, latest - chSeen); $('chatDot').hidden = chOpen || n <= 0; $('chatDot').textContent = n > 9 ? '9+' : String(n); };
+const chTime = (t) => new Date(t).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+const chColor = (name) => ['#E63946', '#1F9D5A', '#2F6FD6', '#C9951A'][[...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4];
+const chMsg = (m) => {
+  if (m.sys) return `<div class="cm sys"><p>${esc(m.text)}</p></div>`;
+  const nm = m.name || 'Jugador', mine = me && me.name === nm && me.avatar === (m.avatar || '');
+  const av = m.avatar ? `<img class="av" src="${esc(m.avatar)}" alt="" loading="lazy">` : `<span class="av" style="background:${chColor(nm)}">${esc(([...nm][0] || '?').toUpperCase())}</span>`;
+  return `<div class="cm${mine ? ' mine' : ''}">${av}<div class="bb"><b>${esc(nm)}</b><time>${chTime(m.at)}</time><p>${esc(m.text)}</p></div></div>`;
+};
+const chAdd = (list) => {
+  const box = $('chatList'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const fresh = (list || []).filter((m) => m.id > chLast);
+  if (!chLoaded && !fresh.length) box.innerHTML = '<div class="cm sys"><p>¡Bienvenido! Sé el primero en escribir 🎄</p></div>';
+  if (fresh.length) { if (!chLoaded) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', fresh.map(chMsg).join('')); chLast = fresh[fresh.length - 1].id; }
+  chLoaded = true;
+  while (box.children.length > 120) box.firstElementChild.remove();
+  if (atBottom || fresh.some((m) => !m.sys && me && m.name === me.name)) box.scrollTop = box.scrollHeight;
+  if (chOpen) chSaveSeen(chLast);
+};
+const chPoll = async () => {
+  clearTimeout(chTimer);
+  if (!chOpen) return;
+  if (!document.hidden) { const { ok, j } = await api(`/api/chat?after=${chLast}`); if (ok && chOpen) chAdd(j.messages); }
+  if (chOpen) chTimer = setTimeout(chPoll, 2500);
+};
+const chUI = () => { $('chatForm').hidden = !me; $('chatLogin').hidden = !!me; };
+const chSet = (open) => {
+  chOpen = open; $('chat').hidden = !open; $('chatBtn').setAttribute('aria-expanded', String(open)); $('chatBtn').setAttribute('aria-label', open ? 'Cerrar chat' : 'Abrir chat');
+  if (open) { chUI(); chBadge(chSeen); chPoll().then(() => { $('chatList').scrollTop = $('chatList').scrollHeight; }); if (me && matchMedia('(pointer:fine)').matches) $('chatIn').focus(); }
+  else clearTimeout(chTimer);
+};
+$('chatBtn').addEventListener('click', () => chSet(!chOpen));
+$('chatX').addEventListener('click', () => { chSet(false); $('chatBtn').focus(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && chOpen && $('chat').contains(document.activeElement)) { chSet(false); $('chatBtn').focus(); } });
+$('chatList').addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return; const sp = document.createElement('span'); sp.className = 'av'; const nm = im.parentElement.querySelector('b')?.textContent || '?'; sp.style.background = chColor(nm); sp.textContent = nm[0].toUpperCase(); im.replaceWith(sp); }, true);
+$('chatIn').addEventListener('input', () => { $('chatErr').textContent = ''; });
+$('chatForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('chatIn').value.trim();
+  if (!text || chBusy) return;
+  chBusy = true; $('chatSend').disabled = true;
+  const { ok, j } = await api('/api/chat', { text, after: chLast });
+  chBusy = false; $('chatSend').disabled = false;
+  if (!ok) { $('chatErr').textContent = j.error || 'No se pudo mandar el mensaje'; return; }
+  $('chatIn').value = ''; $('chatErr').textContent = ''; chAdd(j.messages); $('chatList').scrollTop = $('chatList').scrollHeight; $('chatIn').focus();
+});
+
 const refresh = async () => {
   const { ok, status, j } = await api('/api/me');
   if (ok) applyState(j); else if (status === 401) applyState(null); else if (!loaded) toast(j.error || 'No se pudo cargar tu cuenta');
@@ -756,7 +808,7 @@ renderAll(); onResize(); route();
     toast(m === 'cancelado' ? 'Cancelaste el inicio de sesión con Discord' : `No se pudo iniciar sesión con Discord, intenta de nuevo${m ? ` (código: ${m})` : ''}`);
     history.replaceState(null, '', location.pathname + location.hash);
   } }
-refresh().then(() => { renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
+refresh().then(() => { chUI(); renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
 setInterval(() => { countdown(); renderDoors(); }, 60000);
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
 let polling = false;
@@ -766,6 +818,7 @@ const poll = async () => {
   try {
     const { ok, status, j } = await api('/api/poll');
     if (status === 401) { applyState(null); renderAll(); return; }
+    if (ok && Number.isInteger(j.chat)) chBadge(j.chat);
     if (!ok || busy || (j.coins === S.coins && j.invites === S.invites && j.rbx === S.rbx)) return;
     const before = S.coins;
     await refresh();

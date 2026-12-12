@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent, chatSystem } from './_lib.js';
 
 // Crash navideño: una sola ronda para todos. El trineo despega y el multiplicador sube hasta que se estrella.
 // Punto de choque = 0.84 / U (U al azar entre 0 y 1), con tope de x100 → ventaja de la casa del 16 % en cualquier momento de cobro.
@@ -67,6 +67,7 @@ redis.call('HINCRBY', KEYS[1], 'coins', p)
 redis.call('HINCRBY', KEYS[1], 'cwon', p)
 return p`;
 
+const fmtN = (n) => Number(n).toLocaleString('es-MX');
 const readBets = async (id) => {
   const h = await redis('HGETALL', KEY.bets(id));
   const out = []; for (let i = 0; i < (h || []).length; i += 2) out.push(parseBet(h[i], h[i + 1]));
@@ -74,14 +75,13 @@ const readBets = async (id) => {
 };
 const cash = async (b, roundId, m) => {
   const p = await redis('EVAL', CASH, 2, K.user(b.uid), KEY.bets(roundId), b.uid, m.toFixed(2), CRASH.cap);
-  if (p >= 0) { b.cm = m; b.pay = p; }
+  if (p >= 0) { b.cm = m; b.pay = p; if (p >= 500) await chatSystem(`🎉 ${b.name} cobró ${fmtN(p)} monedas en Crash (x${m.toFixed(2)})`); }
   return p;
 };
 /** Paga los cobros automáticos que ya se alcanzaron (seguro de repetir: cada apuesta se cobra una sola vez). */
 const settleAuto = async (bets, roundId, m) => {
   for (const b of bets) { const a = autoOf(b); if (!(b.cm > 0) && a <= m) await cash(b, roundId, a); }
 };
-const fmtN = (n) => Number(n).toLocaleString('es-MX');
 const roundLog = (id, crash, bets) => {
   const bet = bets.reduce((s, b) => s + b.bet, 0), paid = bets.reduce((s, b) => s + (b.pay || 0), 0);
   const lines = bets.sort((a, b) => b.bet - a.bet).slice(0, 25).map((b) => (b.cm > 0

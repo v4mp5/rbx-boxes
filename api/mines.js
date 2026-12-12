@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent, who } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent, who, chatSystem } from './_lib.js';
 
 // Mines: cuadrícula de 5×5 con 1 a 24 minas. Se apuesta con monedas.
 // Pago al cobrar = apuesta × 0.84 × (probabilidad inversa de haber llegado hasta ahí), con tope de 5,000 monedas.
@@ -110,7 +110,8 @@ export default async function handler(req, res) {
     } else return send(res, 400, { error: 'Acción no válida' });
     const game = await readGame(s.id), st = await userState(s.id), u = who(s.id, st.user.name);
     if (b.action === 'start') await logEvent(`🎲 ${u} empezó Mines: apuesta ${game.bet}, ${game.m} mina${game.m === 1 ? '' : 's'}`);
-    else if (game && game.status === 'won') await logEvent(`💎 ${u} cobró Mines: apostó ${game.bet} con ${game.m} minas, ${game.k} gema${game.k === 1 ? '' : 's'} → **${game.pay} monedas** (x${(game.pay / game.bet).toFixed(2)})`);
+    if (game && game.status === 'won' && game.pay >= 500) await chatSystem(`💎 ${st.user.name.slice(0, 32)} cobró ${game.pay.toLocaleString('es-MX')} monedas en Mines (x${(game.pay / game.bet).toFixed(2)})`);
+    if (b.action === 'start') { /* ya se registró arriba */ } else if (game && game.status === 'won') await logEvent(`💎 ${u} cobró Mines: apostó ${game.bet} con ${game.m} minas, ${game.k} gema${game.k === 1 ? '' : 's'} → **${game.pay} monedas** (x${(game.pay / game.bet).toFixed(2)})`);
     else if (game && game.status === 'lost') await logEvent(`💣 ${u} perdió en Mines: ${game.bet} monedas con ${game.m} minas, después de ${game.k} gema${game.k === 1 ? '' : 's'}`);
     send(res, 200, { ...publicConfig(), game, config: MINES, ...st });
   } catch (e) { send(res, 500, { error: 'Algo falló, intenta de nuevo' }); }

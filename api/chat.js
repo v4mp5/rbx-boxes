@@ -1,0 +1,57 @@
+import { readSession, sameOrigin, send, redis, K, CHAT, CHAT_PUSH, chatBody } from './_lib.js';
+
+// GET /api/chat?after=N → mensajes con número mayor a N (los últimos 50 como máximo).
+// POST /api/chat { text } → manda un mensaje (hay que tener sesión de Discord).
+// Moderación: sin links, groserías tapadas con asteriscos, 1 mensaje cada 3 s y sin repetir el mismo mensaje.
+
+const norm = (w) => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[0@4]/g, (c) => ({ 0: 'o', '@': 'a', 4: 'a' })[c]).replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/5|\$/g, 's').replace(/7/g, 't')
+  .replace(/[^a-zñ]/g, '').replace(/(.)\1+/g, '$1');
+// Palabras que se tapan si aparecen dentro de otra (raíces largas) o si son la palabra completa (cortas, para no tapar cosas como "cálculo").
+const ROOTS = ['pendej', 'chinga', 'verga', 'culer', 'cabron', 'mierda', 'maricon', 'gilipoya', 'gilipolla', 'putit', 'putas', 'putos', 'hijueputa', 'hdp', 'malparid', 'mamaguevo', 'cojud', 'pelotud', 'fuck', 'shit', 'bitch', 'nigg', 'nigga', 'porno', 'xxx', 'semen', 'vagina', 'pene', 'chupal', 'mamad', 'ojete', 'nalgas', 'retrasad', 'subnormal', 'faggot', 'whore', 'pussy', 'dick', 'cock'];
+const WORDS = new Set(['puta', 'puto', 'joto', 'jotos', 'perra', 'zorra', 'culo', 'pito', 'coño', 'cono', 'polla', 'marica', 'pinche', 'mamon', 'mamona', 'naco', 'idiota', 'estupido', 'estupida', 'imbecil', 'tarado', 'sexo', 'sex', 'nazi', 'kys', 'ass', 'cum', 'ctm', 'csm', 'ptm', 'alv', 'vrg', 'pndj']);
+const bad = (tok) => { const n = norm(tok); return n.length > 1 && (WORDS.has(n) || ROOTS.some((r) => n.includes(r))); };
+const clean = (text) => text.split(/(\s+)/).map((t) => (/\s/.test(t) || !bad(t) ? t : '*'.repeat(Math.min(8, [...t].length)))).join('');
+const LINK = /(https?:\/\/|www\.|discord\.(gg|com\/invite)|\b[\w-]+\s?(\.|\(dot\)|punto)\s?(com|net|org|gg|xyz|io|me|ly|co|mx|es|link|site|store|app|dev|ru|tk|fun|shop|live|top|online|club|vip)\b)/i;
+
+let cache = null;
+const recent = async () => {
+  if (cache && Date.now() - cache.at < 900) return cache.list;
+  const raw = (await redis('LRANGE', CHAT.list, 0, CHAT.keep - 1)) || [];
+  const list = raw.map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean).reverse();
+  cache = { at: Date.now(), list };
+  return list;
+};
+
+export default async function handler(req, res) {
+  if (req.method === 'GET') {
+    try {
+      const after = Math.max(0, parseInt((req.query && req.query.after) || '0', 10) || 0);
+      const list = await recent();
+      const out = list.filter((m) => m.id > after).slice(-50);
+      return send(res, 200, { messages: out, last: list.length ? list[list.length - 1].id : 0, now: Date.now() });
+    } catch { return send(res, 500, { error: 'No se pudo cargar el chat' }); }
+  }
+  if (req.method !== 'POST') return send(res, 405, { error: 'Método no permitido' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origen no permitido' });
+  const s = readSession(req);
+  if (!s) return send(res, 401, { error: 'Entra con Discord para escribir en el chat' });
+  let text = String((req.body && req.body.text) || '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return send(res, 400, { error: 'Escribe un mensaje' });
+  if ([...text].length > CHAT.max) return send(res, 400, { error: `Máximo ${CHAT.max} caracteres` });
+  if (LINK.test(text)) return send(res, 400, { error: 'No se permiten links en el chat' });
+  text = clean(text);
+  try {
+    const okRate = await redis('SET', `rbx:chat:rl:${s.id}`, '1', 'NX', 'PX', 3000);
+    if (okRate !== 'OK') return send(res, 429, { error: 'Espera unos segundos antes de mandar otro mensaje' });
+    const sig = norm(text).slice(0, 120) || text.slice(0, 120);
+    const prev = await redis('SET', `rbx:chat:last:${s.id}`, sig, 'GET', 'EX', 120);
+    if (prev === sig) return send(res, 429, { error: 'No repitas el mismo mensaje' });
+    const [name, avatar] = await redis('HMGET', K.user(s.id), 'name', 'avatar');
+    const av = /^https:\/\/cdn\.discordapp\.com\/avatars\/\d{17,20}\/(a_)?[0-9a-f]{32}\.png\?size=64$/.test(avatar || '') ? avatar : '';
+    const nm = String(name || 'Jugador').slice(0, 32);
+    const id = await redis('EVAL', CHAT_PUSH, 2, CHAT.seq, CHAT.list, chatBody({ name: nm, avatar: av, text }), CHAT.keep);
+    cache = null;
+    send(res, 200, { ok: true, id, messages: (await recent()).filter((m) => m.id > (parseInt(req.body.after, 10) || 0)).slice(-50), now: Date.now() });
+  } catch { send(res, 500, { error: 'No se pudo mandar el mensaje' }); }
+}
