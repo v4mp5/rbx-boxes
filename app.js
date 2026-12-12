@@ -783,7 +783,7 @@ const chSet = (open) => {
 $('chatBtn').addEventListener('click', () => chSet(!chOpen));
 $('chatX').addEventListener('click', () => { chSet(false); $('chatBtn').focus(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && chOpen && $('chat').contains(document.activeElement)) { chSet(false); $('chatBtn').focus(); } });
-$('chatList').addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return; const sp = document.createElement('span'); sp.className = 'av'; const nm = im.parentElement.querySelector('b')?.textContent || '?'; sp.style.background = chColor(nm); sp.textContent = nm[0].toUpperCase(); im.replaceWith(sp); }, true);
+$('chatList').addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return; const sp = document.createElement('span'); sp.className = 'av'; const nm = im.closest('.cm')?.querySelector('.bb b')?.textContent || '?'; sp.style.background = chColor(nm); sp.textContent = nm[0].toUpperCase(); im.replaceWith(sp); }, true);
 const openProfile = async (pid) => {
   $('pfName').textContent = 'Cargando…'; $('pfAv').innerHTML = ''; $('pfStats').innerHTML = '';
   $('pfModal').hidden = false; $('pfModal').querySelector('[data-close]').focus();

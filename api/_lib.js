@@ -126,7 +126,7 @@ export const logEvent = async (text) => {
 };
 
 /* ---------- Chat: los últimos 80 mensajes viven en una lista de Redis ---------- */
-export const CHAT = { list: 'rbx:chat', seq: 'rbx:chat:seq', keep: 80, max: 200 };
+export const CHAT = { list: 'rbx:chat', seq: 'rbx:chat:seq', avatars: 'rbx:chat:av', keep: 80, max: 200 }; // avatars: foto actual de cada jugador del chat
 // Guarda un mensaje con un número nuevo. KEYS: contador, lista · ARGV: resto del JSON (sin la llave inicial), cuántos guardar
 export const CHAT_PUSH = `local id = redis.call('INCR', KEYS[1])
 redis.call('LPUSH', KEYS[2], '{"id":' .. id .. ',' .. ARGV[1])

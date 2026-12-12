@@ -23,6 +23,13 @@ const recent = async () => {
   const raw = (await redis('LRANGE', CHAT.list, 0, CHAT.keep - 1)) || [];
   // El filtro también se aplica al mostrar, así los mensajes viejos quedan tapados si se agregan palabras nuevas a la lista
   const list = raw.map((x) => { try { const m = JSON.parse(x); if (!m.sys && m.text) m.text = clean(m.text); return m; } catch { return null; } }).filter(Boolean).reverse();
+  // Foto actual de cada jugador (si cambió su foto de Discord, la guardada en el mensaje ya no existe)
+  const pids = [...new Set(list.filter((m) => m.p).map((m) => m.p))];
+  if (pids.length) {
+    const avs = await redis('HMGET', CHAT.avatars, ...pids);
+    const map = Object.fromEntries(pids.map((p, i) => [p, avs[i]]));
+    for (const m of list) if (m.p && map[m.p] != null) m.avatar = map[m.p];
+  }
   cache = { at: Date.now(), list };
   return list;
 };
@@ -69,6 +76,7 @@ export default async function handler(req, res) {
     const nm = String(name || 'Jugador').slice(0, 32);
     const pid = publicId(s.id);
     await redis('SET', `rbx:pid:${pid}`, s.id, 'EX', 2592000);
+    if (av) await redis('HSETNX', CHAT.avatars, pid, av);
     const id = await redis('EVAL', CHAT_PUSH, 2, CHAT.seq, CHAT.list, chatBody({ name: nm, avatar: av, p: pid, text }), CHAT.keep);
     cache = null;
     send(res, 200, { ok: true, id, messages: (await recent()).filter((m) => m.id > (parseInt(req.body.after, 10) || 0)).slice(-50), now: Date.now() });
