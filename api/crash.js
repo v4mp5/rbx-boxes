@@ -15,7 +15,13 @@ const newCrash = () => {
 };
 const capMult = (bet) => Math.floor(CRASH.cap / bet * 100) / 100; // al llegar al pago máximo se cobra solo
 const autoOf = (b) => Math.min(b.auto > 0 ? b.auto : Infinity, capMult(b.bet));
-const parseBet = (uid, v) => { const [bet, auto, cm, pay, ...n] = String(v).split('|'); return { uid, bet: +bet, auto: +auto, cm: +cm, pay: +pay, name: n.join('|') }; };
+// Cada apuesta se guarda como "apuesta|cobro auto|multiplicador cobrado|pago|foto|nombre"
+const parseBet = (uid, v) => {
+  const [bet, auto, cm, pay, av, ...n] = String(v).split('|');
+  const pic = /^https:\/\/cdn\.discordapp\.com\//.test(av || '') ? av : '';
+  return { uid, bet: +bet, auto: +auto, cm: +cm, pay: +pay, avatar: pic, name: pic || av === '' ? n.join('|') : [av, ...n].join('|') };
+};
+const cleanAvatar = (u) => (/^https:\/\/cdn\.discordapp\.com\/avatars\/\d{17,20}\/(a_)?[0-9a-f]{32}\.png\?size=64$/.test(u || '') ? u : '');
 const cleanName = (s) => String(s || 'Jugador').replace(/[|\r\n]/g, '').slice(0, 32) || 'Jugador';
 
 // Mantiene viva la ronda: si la anterior ya terminó (choque + pausa), la guarda en el historial y crea otra.
@@ -35,7 +41,7 @@ if (not c[1]) or now >= tonumber(c[4]) + tonumber(ARGV[5]) then
   c = {tostring(id), string.format('%d', start), ARGV[2], string.format('%d', e), '0'}
 end
 return {c[1], c[2], c[3], c[4], c[5], redis.call('LRANGE', KEYS[3], 0, 19), redis.call('LRANGE', KEYS[4], 0, 9)}`;
-// KEYS: usuario, apuestas, actual · ARGV: uid, apuesta, cobro automático, ahora, nombre, ronda
+// KEYS: usuario, apuestas, actual · ARGV: uid, apuesta, cobro automático, ahora, nombre, ronda, foto
 const BET = `local c = redis.call('HMGET', KEYS[3], 'id', 'start')
 if c[1] ~= ARGV[6] or tonumber(ARGV[4]) >= tonumber(c[2]) then return -3 end
 if redis.call('HEXISTS', KEYS[2], ARGV[1]) == 1 then return -2 end
@@ -44,7 +50,7 @@ if tonumber(redis.call('HGET', KEYS[1], 'coins') or '0') < bet then return -1 en
 redis.call('HINCRBY', KEYS[1], 'coins', -bet)
 redis.call('HINCRBY', KEYS[1], 'cbet', bet)
 redis.call('HINCRBY', KEYS[1], 'cgames', 1)
-redis.call('HSET', KEYS[2], ARGV[1], ARGV[2] .. '|' .. ARGV[3] .. '|0|0|' .. ARGV[5])
+redis.call('HSET', KEYS[2], ARGV[1], ARGV[2] .. '|' .. ARGV[3] .. '|0|0|' .. ARGV[7] .. '|' .. ARGV[5])
 redis.call('EXPIRE', KEYS[2], 86400)
 redis.call('HINCRBY', KEYS[3], 'n', 1)
 return 1`;
@@ -113,7 +119,7 @@ const view = (st, uid) => {
   const mine = uid ? bets.find((b) => b.uid === uid) : null;
   return {
     now: Date.now(), config: CRASH, round, hist: st.hist,
-    players: [...bets].sort((a, b) => b.bet - a.bet).slice(0, 40).map((b) => ({ name: b.name, bet: b.bet, cm: b.cm || 0, pay: b.pay || 0, me: b.uid === uid })),
+    players: [...bets].sort((a, b) => b.bet - a.bet).slice(0, 40).map((b) => ({ name: b.name, avatar: b.avatar, bet: b.bet, cm: b.cm || 0, pay: b.pay || 0, me: b.uid === uid })),
     count: bets.length,
     me: mine ? { bet: mine.bet, auto: mine.auto || 0, cm: mine.cm || 0, pay: mine.pay || 0 } : null
   };
@@ -136,7 +142,7 @@ export default async function handler(req, res) {
       if (auto !== 0 && !(auto >= 1.01 && auto <= CRASH.maxMult)) return send(res, 400, { error: `El cobro automático va de x1.01 a x${CRASH.maxMult}` });
       if (st.phase !== 'bet' || String(b.round) !== st.r.id) return send(res, 409, { error: 'Las apuestas de esta ronda ya cerraron, espera la siguiente', ...view(st, s.id) });
       const u = await userState(s.id);
-      const r = await redis('EVAL', BET, 3, K.user(s.id), KEY.bets(st.r.id), KEY.cur, s.id, bet, auto.toFixed(2), Date.now(), cleanName(u.user.name), st.r.id);
+      const r = await redis('EVAL', BET, 3, K.user(s.id), KEY.bets(st.r.id), KEY.cur, s.id, bet, auto.toFixed(2), Date.now(), cleanName(u.user.name), st.r.id, cleanAvatar(u.user.avatar));
       if (r === -3) return send(res, 409, { error: 'Las apuestas de esta ronda ya cerraron, espera la siguiente', ...view(await state(true), s.id) });
       if (r === -2) return send(res, 409, { error: 'Ya apostaste en esta ronda', ...view(st, s.id) });
       if (r === -1) return send(res, 400, { error: 'No tienes suficientes monedas' });

@@ -679,12 +679,14 @@ const crButtons = (ph, m) => {
   $('crNow').textContent = `${fmt(bet)} monedas`;
   $('crNext').textContent = auto ? `Cobro automático en ${crX(auto)} → ${fmt(Math.min(CRC.cap, Math.floor(bet * auto + 1e-9)))}` : `Gana hasta ${fmt(CRC.cap)} monedas por ronda`;
 };
+let crPlHTML = '';
 const crRenderLists = () => {
   if (!CR) return;
   $('crHist').innerHTML = crHistHTML(CR.hist || []);
   $('crCnt').textContent = fmt(CR.count || 0);
   const crashed = CR.round.phase === 'crashed';
-  $('crPl').innerHTML = CR.players.length ? CR.players.map((p) => `<div class="p${p.me ? ' me' : ''}"><b>${esc(p.name)}</b><span>${fmt(p.bet)}</span><span class="st ${p.cm ? 'g' : crashed ? 'r' : ''}">${p.cm ? `${crX(p.cm)} · +${fmt(p.pay)}` : crashed ? 'perdió' : '…'}</span></div>`).join('') : '<p class="empty">Nadie ha apostado todavía. ¡Sé el primero!</p>';
+  const html = CR.players.length ? CR.players.map((p) => `<div class="p${p.me ? ' me' : ''}">${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="" loading="lazy">` : `<span class="av" style="background:${['#E63946', '#1F9D5A', '#2F6FD6', '#C9951A'][[...p.name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4]}">${esc([...p.name][0] || '?').toUpperCase()}</span>`}<b>${esc(p.name)}</b><span>${fmt(p.bet)}</span><span class="st ${p.cm ? 'g' : crashed ? 'r' : ''}">${p.cm ? `${crX(p.cm)} · +${fmt(p.pay)}` : crashed ? 'perdió' : '…'}</span></div>`).join('') : '<p class="empty">Nadie ha apostado todavía. ¡Sé el primero!</p>';
+  if (html !== crPlHTML) { crPlHTML = html; $('crPl').innerHTML = html; } // no se redibuja si nada cambió (así las fotos no parpadean)
 };
 const crApply = (j, seq) => {
   if (seq != null && seq < crSeq) return;
@@ -736,6 +738,8 @@ $('crDouble').addEventListener('click', () => { $('crBet').value = Math.min(CRC.
 $('crBet').addEventListener('change', () => { $('crBet').value = crBetVal(); });
 $('crAuto').addEventListener('change', () => { const a = crAutoVal(); $('crAuto').value = a ? Math.min(CRC.maxMult, Math.max(1.01, a)).toFixed(2) : ''; });
 $('crChips').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; $('crAuto').value = Number(b.dataset.a) ? Number(b.dataset.a).toFixed(2) : ''; });
+// si la foto de Discord no carga, se muestra la inicial del nombre
+$('crPl').addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return; const sp = document.createElement('span'); sp.className = 'av'; sp.style.background = '#2F6FD6'; sp.textContent = (im.parentElement.querySelector('b')?.textContent || '?')[0].toUpperCase(); im.replaceWith(sp); }, true);
 addEventListener('resize', () => { if (crRun) crSize(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && crRun) crPoll(); });
 

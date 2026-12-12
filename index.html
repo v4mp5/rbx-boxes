@@ -439,8 +439,10 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .crbar i{display:block;height:100%;width:100%;border-radius:99px;background:repeating-linear-gradient(-45deg,#E63946 0 10px,#fff 10px 20px);transform-origin:left}
 .crpl{background:#0F1D3D;border-radius:20px;padding:12px 14px;box-shadow:inset 0 0 0 2px var(--line)}
 .crpl h3{font:600 16px Fredoka,system-ui,sans-serif;color:var(--mut);display:flex;justify-content:space-between;margin-bottom:6px}
-.crpl .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;max-height:190px;overflow:auto}
+.crpl .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px 14px;max-height:190px;overflow:auto}
 .crpl .p{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:#13244A;font-size:15px}
+.crpl .p .av{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;display:grid;place-items:center;color:#fff;font:600 14px Fredoka,system-ui,sans-serif;box-shadow:0 0 0 2px #23396A}
+.crpl .p.me .av{box-shadow:0 0 0 2px var(--gold)}
 .crpl .p b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crpl .p.me{box-shadow:inset 0 0 0 2px var(--gold)}
 .crpl .p .st{font-weight:600;color:var(--mut)}.crpl .p .st.g{color:#7BE3A4}.crpl .p .st.r{color:#FF9AA2}
