@@ -1,5 +1,6 @@
 import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, FAST_MIN, FAST_FEE, userState, publicConfig, logEvent, who } from './_lib.js';
 import { getWebhook, postWd } from './_wd.js';
+import { listWithdrawals } from './_withdrawals.js';
 
 // POST /api/withdraw { amount, roblox } → pide un retiro de Rbx.
 // 1) Revisa que el usuario de Roblox exista.
@@ -42,6 +43,7 @@ const findRoblox = async (username) => {
 };
 
 export default async function handler(req, res) {
+  if (req.method === 'GET') return listWithdrawals(req, res); // "Mis retiros" (antes /api/withdrawals)
   if (req.method !== 'POST') return send(res, 405, { error: 'Método no permitido' });
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origen no permitido' });
   const s = readSession(req);

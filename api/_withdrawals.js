@@ -10,8 +10,8 @@ for _, id in ipairs(ids) do
 end
 return out`;
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') return send(res, 405, { error: 'Método no permitido' });
+export async function listWithdrawals(req, res) {
+  
   const s = readSession(req);
   if (!s) return send(res, 401, { error: 'Inicia sesión con Discord' });
   try {

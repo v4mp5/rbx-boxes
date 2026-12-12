@@ -392,7 +392,7 @@ const fdate = (t) => new Date(t).toLocaleString('es-MX', { timeZone: 'America/Me
 const openWds = async () => {
   $('wdsList').innerHTML = '<p class="empty" style="text-align:center">Cargando…</p>';
   openModal('wdsModal');
-  const { ok, j } = await api('/api/withdrawals');
+  const { ok, j } = await api('/api/withdraw');
   if (!ok) { $('wdsList').innerHTML = `<p class="empty" style="text-align:center">${esc(j.error || 'No se pudieron cargar tus retiros')}</p>`; return; }
   $('wdsList').innerHTML = j.withdrawals.length ? j.withdrawals.map((w) => {
     const [t, bg, c] = ST[w.status] || [w.status, 'var(--line)', 'var(--ink)'];
