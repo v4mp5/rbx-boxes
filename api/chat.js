@@ -9,9 +9,11 @@ const norm = (w) => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[0@4]/g, (c) => ({ 0: 'o', '@': 'a', 4: 'a' })[c]).replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/5|\$/g, 's').replace(/7/g, 't')
   .replace(/[^a-zñ]/g, '').replace(/(.)\1+/g, '$1');
 // Palabras que se tapan si aparecen dentro de otra (raíces largas) o si son la palabra completa (cortas, para no tapar cosas como "cálculo").
-const ROOTS = ['pendej', 'chinga', 'verga', 'culer', 'cabron', 'mierda', 'maricon', 'gilipoya', 'gilipolla', 'putit', 'putas', 'putos', 'hijueputa', 'hdp', 'malparid', 'mamaguevo', 'cojud', 'pelotud', 'fuck', 'shit', 'bitch', 'nigg', 'nigga', 'porno', 'xxx', 'semen', 'vagina', 'pene', 'chupal', 'mamad', 'ojete', 'nalgas', 'retrasad', 'subnormal', 'faggot', 'whore', 'pussy', 'dick', 'cock'];
-const WORDS = new Set(['puta', 'puto', 'joto', 'jotos', 'perra', 'zorra', 'culo', 'pito', 'coño', 'cono', 'polla', 'marica', 'pinche', 'mamon', 'mamona', 'naco', 'idiota', 'estupido', 'estupida', 'imbecil', 'tarado', 'sexo', 'sex', 'nazi', 'kys', 'ass', 'cum', 'ctm', 'csm', 'ptm', 'alv', 'vrg', 'pndj']);
-const bad = (tok) => { const n = norm(tok); return n.length > 1 && (WORDS.has(n) || ROOTS.some((r) => n.includes(r))); };
+const ROOTS = ['pendej', 'chinga', 'verga', 'culer', 'cabron', 'mierda', 'maricon', 'gilipoya', 'gilipolla', 'putit', 'putas', 'putos', 'hijueputa', 'hdp', 'malparid', 'mamaguevo', 'cojud', 'pelotud', 'fuck', 'shit', 'bitch', 'nigg', 'nigga', 'niga', 'nigger', 'negrata', 'porno', 'semen', 'vagina', 'pene', 'chupal', 'mamad', 'ojete', 'nalgas', 'retrasad', 'subnormal', 'faggot', 'whore', 'pussy', 'dick', 'cock'];
+const WORDS = new Set(['puta', 'puto', 'joto', 'jotos', 'perra', 'zorra', 'culo', 'pito', 'coño', 'cono', 'polla', 'marica', 'pinche', 'mamon', 'mamona', 'naco', 'idiota', 'estupido', 'estupida', 'imbecil', 'tarado', 'sexo', 'sex', 'nazi', 'kys', 'cum', 'ctm', 'csm', 'ptm', 'alv', 'vrg', 'pndj']);
+// Las listas pasan por la misma limpieza que los mensajes (si no, "nigga" se volvía "niga" y ya no coincidía con "nigg")
+const ROOTS_N = [...new Set(ROOTS.map(norm))], WORDS_N = new Set([...WORDS].map(norm));
+const bad = (tok) => { const n = norm(tok); return n.length > 1 && (WORDS_N.has(n) || ROOTS_N.some((r) => n.includes(r))); };
 const clean = (text) => text.split(/(\s+)/).map((t) => (/\s/.test(t) || !bad(t) ? t : '*'.repeat(Math.min(8, [...t].length)))).join('');
 const LINK = /(https?:\/\/|www\.|discord\.(gg|com\/invite)|\b[\w-]+\s?(\.|\(dot\)|punto)\s?(com|net|org|gg|xyz|io|me|ly|co|mx|es|link|site|store|app|dev|ru|tk|fun|shop|live|top|online|club|vip)\b)/i;
 
@@ -19,7 +21,8 @@ let cache = null;
 const recent = async () => {
   if (cache && Date.now() - cache.at < 900) return cache.list;
   const raw = (await redis('LRANGE', CHAT.list, 0, CHAT.keep - 1)) || [];
-  const list = raw.map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean).reverse();
+  // El filtro también se aplica al mostrar, así los mensajes viejos quedan tapados si se agregan palabras nuevas a la lista
+  const list = raw.map((x) => { try { const m = JSON.parse(x); if (!m.sys && m.text) m.text = clean(m.text); return m; } catch { return null; } }).filter(Boolean).reverse();
   cache = { at: Date.now(), list };
   return list;
 };
