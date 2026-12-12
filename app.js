@@ -743,7 +743,7 @@ $('crPl').addEventListener('error', (e) => { const im = e.target; if (im.tagName
 addEventListener('resize', () => { if (crRun) crSize(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && crRun) crPoll(); });
 
-/* ---------- Chat navideño (burbuja flotante). Revisa mensajes nuevos cada 2.5 s solo mientras está abierto;
+/* ---------- Chat (burbuja flotante). Revisa mensajes nuevos cada 2.5 s solo mientras está abierto;
    cerrado, el aviso de no leídos llega con la consulta normal de monedas. ---------- */
 let chOpen = false, chLast = 0, chTimer = 0, chBusy = false, chSeen = 0, chLoaded = false;
 try { chSeen = Number(localStorage.getItem('rbxBoxes.chatSeen')) || 0; } catch (e) {}
