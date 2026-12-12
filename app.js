@@ -412,7 +412,7 @@ $('menu').addEventListener('click', (e) => {
   if (act === 'wd') openWd();
   else if (act === 'wds') openWds();
   else if (act === 'stats') openStats();
-  else if (act === 'mines') $('mines').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  else if (act === 'games') openGames();
   else if (act === 'inv') { if (location.hash === '#invites' && !cur) $('invites').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); else location.hash = 'invites'; }
 });
 
@@ -506,6 +506,238 @@ $('mDouble').addEventListener('click', () => { $('mBet').value = Math.min(MC.max
 $('mBet').addEventListener('input', mRender);
 $('mBet').addEventListener('change', () => { $('mBet').value = mBetVal(); mRender(); });
 mInit(); mRender();
+
+/* ---------- Ventana de juegos (Crash + Mines). Mines sigue también en la pantalla principal:
+   al abrir su pestaña, el mismo tablero se mueve a la ventana y al cerrar vuelve a su lugar. ---------- */
+let gOpen = false, gTab = 'crash';
+const setTab = (t) => {
+  gTab = t;
+  for (const b of document.querySelectorAll('.gtabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.g === t));
+  $('gCrash').hidden = t !== 'crash'; $('gMines').hidden = t !== 'mines';
+  if (t === 'mines') { $('gMines').appendChild($('mn')); mRender(); } else $('mines').appendChild($('mn'));
+  if (t === 'crash') crStart(); else crStop();
+};
+const openGames = (t) => { gOpen = true; $('gamesModal').hidden = false; setTab(t || gTab); $('gamesModal').querySelector(`[data-g="${gTab}"]`).focus(); };
+const closeGames = () => { gOpen = false; crStop(); $('mines').appendChild($('mn')); $('gamesModal').hidden = true; $('meBtn')?.focus(); };
+document.querySelector('.gtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) setTab(b.dataset.g); });
+document.querySelector('.gtabs').addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const n = gTab === 'crash' ? 'mines' : 'crash'; setTab(n); $('gamesModal').querySelector(`[data-g="${n}"]`).focus(); });
+$('gamesModal').addEventListener('click', (e) => { if (e.target === $('gamesModal') || e.target.closest('[data-close]')) closeGames(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && gOpen) closeGames(); });
+
+/* ---------- Crash navideño: una ronda para todos; el trineo despega y hay que cobrar antes de que se estrelle ---------- */
+let CRC = { min: 25, max: 500, cap: 5000, k: 0.00008, maxMult: 100 }, CR = null, crBusy = false, crRun = false, crTimer = 0, crSeq = 0, crRaf = 0, crLastPhase = '', crLastId = '', crCashedSeen = '';
+const crMult = (t) => (t <= 0 ? 1 : Math.floor(Math.exp(CRC.k * t) * 100 + 1e-9) / 100);
+const crNow = () => nowSrv().getTime();
+const crPhase = () => { if (!CR) return 'load'; const r = CR.round; if (r.phase === 'crashed') return 'crashed'; return crNow() < r.start ? 'bet' : 'fly'; };
+const crBetVal = () => Math.max(CRC.min, Math.min(CRC.max, Math.floor(Number($('crBet').value) || CRC.min)));
+const crAutoVal = () => { const v = Number($('crAuto').value); return $('crAuto').value === '' || !v ? 0 : Math.floor(v * 100) / 100; };
+const crX = (v) => `x${v.toFixed(2)}`;
+const crHistHTML = (h) => h.map((v) => `<span class="${v < 1.2 ? 'r' : v >= 10 ? 'y' : v >= 2 ? 'g' : ''}">${crX(v)}</span>`).join('');
+
+/* Dibujo: cielo de noche con luna, estrellas, montes nevados y pinos (se dibuja una vez), y encima la curva de bastón de caramelo con el trineo. */
+const crCv = $('crCv'), crG = crCv.getContext('2d');
+let crW = 0, crH = 0, crDpr = 1, crBgL = null, crFlakes = [], crSparks = [], crBooms = [];
+const crSize = () => {
+  const r = crCv.getBoundingClientRect(); if (!r.width) return;
+  crDpr = Math.min(2, devicePixelRatio || 1); crW = r.width; crH = r.height;
+  crCv.width = Math.round(crW * crDpr); crCv.height = Math.round(crH * crDpr); crBgL = null;
+  crFlakes = Array.from({ length: reduce ? 0 : 55 }, () => ({ x: Math.random() * crW, y: Math.random() * crH, r: 1 + Math.random() * 2.2, v: 18 + Math.random() * 30, w: Math.random() * 6 }));
+};
+const drawBg = () => {
+  const L = document.createElement('canvas'); L.width = crCv.width; L.height = crCv.height;
+  const c = L.getContext('2d'); c.scale(crDpr, crDpr);
+  const sky = c.createLinearGradient(0, 0, 0, crH); sky.addColorStop(0, '#0A1430'); sky.addColorStop(0.7, '#17306A'); sky.addColorStop(1, '#22437F');
+  c.fillStyle = sky; c.fillRect(0, 0, crW, crH);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  c.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { c.globalAlpha = 0.3 + rnd() * 0.7; c.beginPath(); c.arc(rnd() * crW, rnd() * crH * 0.7, rnd() * 1.4 + 0.3, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  const mx = crW - 70, my = 58; const halo = c.createRadialGradient(mx, my, 10, mx, my, 90); halo.addColorStop(0, 'rgba(255,246,216,.35)'); halo.addColorStop(1, 'rgba(255,246,216,0)');
+  c.fillStyle = halo; c.fillRect(mx - 90, my - 90, 180, 180); c.fillStyle = '#FFF6D8'; c.beginPath(); c.arc(mx, my, 26, 0, 7); c.fill();
+  c.fillStyle = 'rgba(201,180,120,.35)'; for (const [a, b, r] of [[-8, -6, 5], [7, 5, 4], [-3, 10, 3]]) { c.beginPath(); c.arc(mx + a, my + b, r, 0, 7); c.fill(); }
+  const hill = (y0, amp, col, n) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, crH); for (let x = 0; x <= crW + 20; x += 20) c.lineTo(x, y0 - Math.sin(x / crW * Math.PI * n + n) * amp - Math.sin(x / 57) * 4); c.lineTo(crW, crH); c.fill(); };
+  hill(crH - 52, 16, '#2A4478', 2.2);
+  const tree = (x, y, s) => { c.fillStyle = '#0F3D2B'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x, y - s * (1.25 - i * 0.32)); c.lineTo(x - s * (0.34 + i * 0.1), y - s * (0.55 - i * 0.28)); c.lineTo(x + s * (0.34 + i * 0.1), y - s * (0.55 - i * 0.28)); c.fill(); } c.fillStyle = '#EAF4FF'; c.beginPath(); c.moveTo(x, y - s * 1.25); c.lineTo(x - s * 0.12, y - s * 1.06); c.lineTo(x + s * 0.12, y - s * 1.06); c.fill(); };
+  for (let i = 0; i < 14; i++) { const x = (i + 0.3 + rnd() * 0.5) * crW / 14; tree(x, crH - 34 - rnd() * 10, 26 + rnd() * 18); }
+  hill(crH - 26, 8, '#E8F1FF', 3.1);
+  c.fillStyle = 'rgba(169,189,224,.55)'; c.font = '600 12px Fredoka, sans-serif';
+  crBgL = L;
+};
+const sleigh = (c) => {
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = '#FFC93C'; c.lineWidth = 4; c.beginPath(); c.moveTo(-34, 14); c.lineTo(20, 14); c.quadraticCurveTo(32, 14, 30, 2); c.stroke();
+  c.lineWidth = 3; c.beginPath(); c.moveTo(-20, 6); c.lineTo(-20, 14); c.moveTo(8, 6); c.lineTo(8, 14); c.stroke();
+  c.fillStyle = '#E63946'; c.beginPath(); c.moveTo(-36, -12); c.quadraticCurveTo(-38, 8, -26, 8); c.lineTo(16, 8); c.quadraticCurveTo(26, 6, 26, -4); c.lineTo(16, -4); c.quadraticCurveTo(10, -4, 6, 2); c.lineTo(-24, 2); c.quadraticCurveTo(-28, -6, -36, -12); c.fill();
+  c.fillStyle = '#A8202C'; c.fillRect(-26, 0, 32, 3);
+  c.fillStyle = '#7A4A26'; c.beginPath(); c.ellipse(-16, -8, 14, 12, -0.2, 0, 7); c.fill();
+  const box = (x, y, w, col, rib) => { c.fillStyle = col; c.fillRect(x, y, w, w); c.fillStyle = rib; c.fillRect(x + w / 2 - 1.5, y, 3, w); c.fillRect(x, y + w / 2 - 1.5, w, 3); };
+  box(-26, -24, 11, '#1F9D5A', '#FFC93C'); box(-15, -28, 13, '#FFC93C', '#E63946'); box(-8, -18, 10, '#2F6FD6', '#fff');
+  c.strokeStyle = '#5B3A1E'; c.lineWidth = 2; c.beginPath(); c.moveTo(26, -2); c.lineTo(44, -6); c.stroke();
+  c.fillStyle = '#8A5A33'; c.beginPath(); c.ellipse(54, -8, 12, 6, 0, 0, 7); c.fill();
+  c.strokeStyle = '#8A5A33'; c.lineWidth = 3; c.beginPath(); c.moveTo(48, -4); c.lineTo(45, 6); c.moveTo(60, -4); c.lineTo(63, 6); c.moveTo(64, -10); c.lineTo(70, -16); c.stroke();
+  c.fillStyle = '#8A5A33'; c.beginPath(); c.ellipse(72, -18, 5, 4, 0.3, 0, 7); c.fill();
+  c.strokeStyle = '#D9B98C'; c.lineWidth = 2; c.beginPath(); c.moveTo(70, -21); c.lineTo(66, -29); c.moveTo(67, -26); c.lineTo(63, -27); c.moveTo(73, -21); c.lineTo(75, -29); c.stroke();
+  c.fillStyle = '#0A1428'; c.beginPath(); c.arc(74, -19, 1.2, 0, 7); c.fill();
+};
+let crPrevT = 0;
+const crDraw = (ts) => {
+  if (!crRun) return;
+  crRaf = requestAnimationFrame(crDraw);
+  const dt = Math.min(0.05, (ts - (crPrevT || ts)) / 1000); crPrevT = ts;
+  if (!crW) crSize(); if (!crW) return;
+  if (!crBgL) drawBg();
+  const c = crG; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(crBgL, 0, 0); c.setTransform(crDpr, 0, 0, crDpr, 0, 0);
+  const ph = crPhase(), now = crNow(), r = CR && CR.round;
+  const pl = 44, pr = 26, top = 26, base = crH - 46;
+  let t = ph === 'fly' ? now - r.start : ph === 'crashed' ? r.end - r.start : 0;
+  const m = ph === 'crashed' ? r.crash : ph === 'fly' ? Math.min(crMult(t), CRC.maxMult) : 1;
+  const T = Math.max(9000, t * 1.15), M = Math.max(2, 1 + (m - 1) * 1.25);
+  const X = (tt) => pl + tt / T * (crW - pl - pr), Y = (mm) => base - (mm - 1) / (M - 1) * (base - top);
+  // marcas del eje
+  c.font = '600 12px Fredoka, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'middle';
+  const step = M <= 2 ? 0.25 : M <= 4 ? 0.5 : M <= 12 ? 2 : M <= 30 ? 5 : 20;
+  for (let v = 1; v <= M + 1e-9; v += step) { const y = Y(v); c.fillStyle = 'rgba(169,189,224,.7)'; c.fillText(`${+v.toFixed(2)}x`, pl - 8, y); c.fillStyle = 'rgba(169,189,224,.12)'; c.fillRect(pl, y, crW - pl - pr, 1); }
+  let tipX = X(0), tipY = Y(1), ang = 0;
+  if (ph === 'fly' || ph === 'crashed') {
+    const pts = []; const N = 70; for (let i = 0; i <= N; i++) { const tt = t * i / N; pts.push([X(tt), Y(Math.min(Math.exp(CRC.k * tt), m))]); }
+    const grad = c.createLinearGradient(0, base, 0, top); grad.addColorStop(0, ph === 'crashed' ? 'rgba(230,57,70,0)' : 'rgba(255,201,60,0)'); grad.addColorStop(1, ph === 'crashed' ? 'rgba(230,57,70,.35)' : 'rgba(255,201,60,.32)');
+    c.beginPath(); c.moveTo(pts[0][0], base); for (const [x, y] of pts) c.lineTo(x, y); c.lineTo(pts[N][0], base); c.closePath(); c.fillStyle = grad; c.fill();
+    c.beginPath(); for (const [x, y] of pts) c.lineTo(x, y);
+    c.lineWidth = 7; c.strokeStyle = '#fff'; c.shadowColor = ph === 'crashed' ? 'rgba(230,57,70,.8)' : 'rgba(255,201,60,.8)'; c.shadowBlur = 14; c.stroke(); c.shadowBlur = 0;
+    c.setLineDash([10, 10]); c.lineDashOffset = -now / 25; c.strokeStyle = ph === 'crashed' ? '#8E2A33' : '#E63946'; c.stroke(); c.setLineDash([]);
+    [tipX, tipY] = pts[N]; const [ax, ay] = pts[N - 2]; ang = Math.atan2(tipY - ay, tipX - ax);
+  }
+  // chispas detrás del trineo
+  if (ph === 'fly' && !reduce && Math.random() < 0.9) crSparks.push({ x: tipX - 20, y: tipY + 4, vx: -40 - Math.random() * 60, vy: (Math.random() - 0.3) * 40, life: 1, col: ['#FFC93C', '#fff', '#7FD3FF'][Math.floor(Math.random() * 3)] });
+  crSparks = crSparks.filter((p) => (p.life -= dt * 1.6) > 0);
+  for (const p of crSparks) { p.x += p.vx * dt; p.y += p.vy * dt; c.globalAlpha = p.life; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, 2.4 * p.life + 0.6, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  if (ph !== 'crashed') {
+    c.save(); c.translate(ph === 'fly' ? tipX : pl + 40, ph === 'fly' ? tipY - 10 : base - 4);
+    c.rotate(ph === 'fly' ? Math.max(-0.9, Math.min(0, ang)) : 0);
+    const s = Math.max(0.7, Math.min(1.05, crW / 760)); c.scale(s, s);
+    if (ph === 'bet') c.translate(0, Math.sin(now / 300) * 1.5);
+    sleigh(c); c.restore();
+  }
+  crBooms = crBooms.filter((p) => (p.life -= dt * 0.7) > 0);
+  for (const p of crBooms) { p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; c.globalAlpha = Math.min(1, p.life * 1.5); c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = p.col; if (p.box) { c.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); c.fillStyle = p.rib; c.fillRect(-1.5, -p.s / 2, 3, p.s); c.fillRect(-p.s / 2, -1.5, p.s, 3); } else { c.beginPath(); c.arc(0, 0, p.s / 2, 0, 7); c.fill(); } c.restore(); }
+  c.globalAlpha = 1;
+  // nieve
+  c.fillStyle = 'rgba(255,255,255,.85)';
+  for (const f of crFlakes) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.w) * 8 * dt; if (f.y > crH) { f.y = -4; f.x = Math.random() * crW; } c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); }
+  crHud(ph, m, tipX, tipY);
+};
+const crBoom = (x, y) => {
+  const cols = [['#E63946', '#FFC93C'], ['#1F9D5A', '#FFD86B'], ['#2F6FD6', '#fff'], ['#FFC93C', '#E63946']];
+  for (let i = 0; i < (reduce ? 10 : 34); i++) { const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 220, box = i % 3 === 0, [col, rib] = cols[i % 4]; crBooms.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, a: 0, va: (Math.random() - 0.5) * 10, s: box ? 9 + Math.random() * 7 : 3 + Math.random() * 4, col: box ? col : '#fff', rib, box, life: 1.4 }); }
+};
+let crLastTip = [0, 0];
+const crHud = (ph, m, tx, ty) => {
+  crLastTip = [tx, ty];
+  const big = $('crBig'), sub = $('crSub'), me = CR && CR.me, r = CR && CR.round;
+  if (ph !== crLastPhase || (r && r.id !== crLastId)) crTransition(ph, crLastPhase);
+  if (ph === 'bet') {
+    const left = Math.max(0, (r.start - crNow()) / 1000);
+    big.textContent = `${left.toFixed(1)}s`; big.className = 'crbig num';
+    sub.textContent = me ? `Apostaste ${fmt(me.bet)}${me.auto ? ` · cobro automático en ${crX(me.auto)}` : ''}` : 'Despega pronto · ¡haz tu apuesta!';
+    $('crBar').hidden = false; $('crBarI').style.transform = `scaleX(${Math.min(1, left / (CRC.betMs / 1000 || 9))})`;
+  } else if (ph === 'fly') {
+    $('crBar').hidden = true;
+    big.textContent = crX(m); big.className = `crbig num${me && me.cm ? ' win' : ''}`;
+    sub.textContent = me ? (me.cm ? `Cobraste ${fmt(me.pay)} monedas en ${crX(me.cm)}` : `Ganancia: ${fmt(Math.min(CRC.cap, Math.floor(me.bet * m + 1e-9)))} monedas`) : '¡El trineo va volando!';
+  } else if (ph === 'crashed') {
+    $('crBar').hidden = true;
+    big.textContent = crX(r.crash); big.className = 'crbig num boom';
+    sub.textContent = me ? (me.cm ? `¡Bien! Cobraste ${fmt(me.pay)} monedas` : `Se estrelló · perdiste ${fmt(me.bet)}`) : '¡El trineo se estrelló!';
+  } else { big.textContent = 'x1.00'; sub.textContent = 'Cargando ronda…'; }
+  crButtons(ph, m);
+};
+const crTransition = (ph, prev) => {
+  const r = CR && CR.round, me = CR && CR.me;
+  if (ph === 'fly' && prev === 'bet') { tone(330, 0.25, 'triangle', 0.05); tone(495, 0.25, 'triangle', 0.05, 0.12); }
+  if (ph === 'crashed' && prev && prev !== 'load' && r.id === crLastId) {
+    crBoom(crLastTip[0], crLastTip[1] - 10); tone(120, 0.5, 'sawtooth', 0.08); tone(70, 0.6, 'square', 0.04, 0.05);
+    if (me && !me.cm) { $('crRes').style.color = '#FF9AA2'; $('crRes').textContent = `Se estrelló en ${crX(r.crash)} · perdiste ${fmt(me.bet)}`; }
+  }
+  if (ph === 'bet' && r && r.id !== crLastId) { $('crRes').textContent = ''; crBooms = []; }
+  crLastPhase = ph; crLastId = r ? r.id : '';
+};
+const crButtons = (ph, m) => {
+  const b = $('crMain'), mine = CR && CR.me;
+  const lock = ph !== 'bet' || !!mine;
+  for (const el of [$('crBet'), $('crHalf'), $('crDouble'), $('crAuto'), ...$('crChips').children]) el.disabled = lock;
+  const A = crAutoVal();
+  for (const c of $('crChips').children) c.setAttribute('aria-pressed', String(Number(c.dataset.a) === A));
+  let txt, dis = crBusy, st = '--b:var(--gold);--bd:var(--goldD);--t:#0E1A33';
+  if (!me) { txt = 'Entra con Discord para jugar'; dis = false; }
+  else if (ph === 'bet') { if (mine) { txt = `Apostado ${fmt(mine.bet)} · espera`; dis = true; } else txt = `Apostar ${fmt(crBetVal())}`; }
+  else if (ph === 'fly') { if (mine && !mine.cm) { txt = `Cobrar ${fmt(Math.min(CRC.cap, Math.floor(mine.bet * m + 1e-9)))}`; st = '--b:#3DCB7A;--bd:#1F9D5A;--t:#0E1A33'; } else { txt = mine ? `Cobraste ${fmt(mine.pay)}` : 'Espera la siguiente ronda'; dis = true; } }
+  else { txt = 'Siguiente ronda…'; dis = true; }
+  if (b.textContent !== txt) b.textContent = txt;
+  b.disabled = dis; if (b.style.cssText !== st) b.style.cssText = st;
+  const bet = mine ? mine.bet : crBetVal(), auto = mine ? mine.auto : A;
+  $('crNowLbl').textContent = mine ? 'Tu apuesta' : 'Vas a apostar';
+  $('crNow').textContent = `${fmt(bet)} monedas`;
+  $('crNext').textContent = auto ? `Cobro automático en ${crX(auto)} → ${fmt(Math.min(CRC.cap, Math.floor(bet * auto + 1e-9)))}` : `Gana hasta ${fmt(CRC.cap)} monedas por ronda`;
+};
+const crRenderLists = () => {
+  if (!CR) return;
+  $('crHist').innerHTML = crHistHTML(CR.hist || []);
+  $('crCnt').textContent = fmt(CR.count || 0);
+  const crashed = CR.round.phase === 'crashed';
+  $('crPl').innerHTML = CR.players.length ? CR.players.map((p) => `<div class="p${p.me ? ' me' : ''}"><b>${esc(p.name)}</b><span>${fmt(p.bet)}</span><span class="st ${p.cm ? 'g' : crashed ? 'r' : ''}">${p.cm ? `${crX(p.cm)} · +${fmt(p.pay)}` : crashed ? 'perdió' : '…'}</span></div>`).join('') : '<p class="empty">Nadie ha apostado todavía. ¡Sé el primero!</p>';
+};
+const crApply = (j, seq) => {
+  if (seq != null && seq < crSeq) return;
+  if (j.config) CRC = { ...CRC, ...j.config };
+  if (j.round) { CR = { round: j.round, hist: j.hist || [], players: j.players || [], count: j.count || 0, me: j.me || null }; }
+  const me = CR && CR.me;
+  if (me && me.cm && crCashedSeen !== CR.round.id) {
+    crCashedSeen = CR.round.id;
+    $('crRes').style.color = '#3DCB7A'; $('crRes').textContent = `¡Cobraste ${fmt(me.pay)} monedas en ${crX(me.cm)}!`;
+    [784, 988, 1319].forEach((f, i) => tone(f, 0.35, 'triangle', 0.08, i * 0.08)); burst($('cr').querySelector('.crsky'), ['#3DCB7A', '#FFC93C', '#fff', '#E63946'], 70);
+    if (!j.user) { const before = S.coins; S.coins += me.pay; renderAll(); countUp($('coins'), before, S.coins); }
+  }
+  if (j.user) { const before = S.coins; applyState(j); renderAll(); if (S.coins !== before) countUp($('coins'), before, S.coins); }
+  crRenderLists();
+};
+const crPoll = async () => {
+  clearTimeout(crTimer);
+  if (!crRun) return;
+  if (!document.hidden) { const seq = ++crSeq; const { ok, j } = await api('/api/crash'); if (ok && crRun) crApply(j, seq); }
+  if (!crRun) return;
+  const ph = crPhase();
+  const next = ph === 'fly' ? 800 : ph === 'crashed' && CR ? Math.max(300, Math.min(2500, CR.round.next - crNow() + 150)) : 1500;
+  crTimer = setTimeout(crPoll, next);
+};
+const crStart = () => { if (crRun) return; crRun = true; crSize(); crPrevT = 0; crRaf = requestAnimationFrame(crDraw); crPoll(); };
+const crStop = () => { crRun = false; clearTimeout(crTimer); cancelAnimationFrame(crRaf); };
+const crSend = async (body) => {
+  if (crBusy) return null;
+  crBusy = true; const seq = ++crSeq;
+  const r = await api('/api/crash', body);
+  crBusy = false;
+  if (!r.ok) { $('crRes').style.color = '#FF9AA2'; $('crRes').textContent = r.j.error || 'Algo falló, intenta de nuevo'; if (r.j.round) crApply(r.j, seq); return null; }
+  crApply(r.j, seq); return r.j;
+};
+$('crMain').addEventListener('click', async () => {
+  if (!me) { location.href = '/api/auth/login'; return; }
+  const ph = crPhase();
+  if (ph === 'bet' && !CR.me) {
+    $('crBet').value = crBetVal();
+    const a = crAutoVal();
+    if (a && (a < 1.01 || a > CRC.maxMult)) { $('crRes').style.color = '#FF9AA2'; $('crRes').textContent = `El cobro automático va de x1.01 a x${CRC.maxMult}`; return; }
+    if (S.coins < crBetVal()) { $('crRes').style.color = '#FF9AA2'; $('crRes').textContent = 'No tienes suficientes monedas'; return; }
+    $('crRes').textContent = '';
+    if (await crSend({ action: 'bet', bet: crBetVal(), auto: a, round: CR.round.id })) tone(523, 0.15, 'triangle', 0.06);
+  } else if (ph === 'fly' && CR.me && !CR.me.cm) await crSend({ action: 'cashout', round: CR.round.id });
+});
+$('crHalf').addEventListener('click', () => { $('crBet').value = Math.max(CRC.min, Math.floor(crBetVal() / 2)); });
+$('crDouble').addEventListener('click', () => { $('crBet').value = Math.min(CRC.max, crBetVal() * 2, Math.max(CRC.min, S.coins)); });
+$('crBet').addEventListener('change', () => { $('crBet').value = crBetVal(); });
+$('crAuto').addEventListener('change', () => { const a = crAutoVal(); $('crAuto').value = a ? Math.min(CRC.maxMult, Math.max(1.01, a)).toFixed(2) : ''; });
+$('crChips').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; $('crAuto').value = Number(b.dataset.a) ? Number(b.dataset.a).toFixed(2) : ''; });
+addEventListener('resize', () => { if (crRun) crSize(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && crRun) crPoll(); });
 
 const refresh = async () => {
   const { ok, status, j } = await api('/api/me');

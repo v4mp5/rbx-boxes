@@ -73,7 +73,7 @@ header.mopen{z-index:45}
       <button role="menuitem" data-act="wd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Retirar</button>
       <button role="menuitem" data-act="wds"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Mis retiros</button>
       <button role="menuitem" data-act="stats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Estadísticas</button>
-      <button role="menuitem" data-act="mines"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 6 3-6M12 21L9 9M12 21l3-12"/></svg>Mines</button>
+      <button role="menuitem" data-act="games"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="12" rx="6"/><path d="M7 11v4M5 13h4"/><circle cx="15.5" cy="12" r="1" fill="currentColor"/><circle cx="18" cy="14.5" r="1" fill="currentColor"/></svg>Juegos</button>
       <button role="menuitem" data-act="inv"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M19 8v6M16 11h6"/></svg>Invitaciones</button>
       <a role="menuitem" href="https://discord.com/channels/1451658326373957808/1529999542303330384" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4.5" height="7" rx="2"/><rect x="17" y="13" width="4.5" height="7" rx="2"/></svg>Soporte</a>
       <hr>
@@ -408,6 +408,81 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
     <div class="ribbon num" id="stTitle">Estadísticas</div>
     <div class="stats" id="statsAll"></div>
     <button class="btn" data-close style="--b:var(--p2);--bd:#0A1428">Cerrar</button>
+  </div>
+</div>
+
+<style>
+#gamesModal{place-items:start center;overflow-y:auto;padding:20px 12px}
+.gcard{position:relative;width:min(1140px,100%);margin:auto 0;padding:26px 24px 24px;border-radius:32px;background:linear-gradient(180deg,#16285A 0%,#13244A 60%);box-shadow:0 0 0 4px #2A4478,0 30px 80px rgba(0,0,0,.6);animation:pop .35s ease-out;overflow:hidden}
+.gcard::before{content:"";position:absolute;inset:0 0 auto 0;height:18px;background:radial-gradient(circle at 14px -4px,#fff 13px,transparent 14px) 0 0/28px 18px repeat-x;pointer-events:none}
+.ghead{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:6px 0 18px}
+.ghead h2{font-size:34px;color:#fff;display:flex;align-items:center;gap:10px}
+.gtabs{display:flex;gap:6px;padding:5px;border-radius:18px;background:#0F1D3D;box-shadow:inset 0 0 0 2px var(--line)}
+.gtabs button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:none;color:var(--mut);font:600 17px Fredoka,system-ui,sans-serif;cursor:pointer}
+.gtabs button[aria-selected="true"]{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--redD)}
+.ghead .ibtn{margin-left:auto}
+.cr .side{gap:12px}
+.cr .hint{margin:-2px 0 0;color:var(--mut);font-size:13px}
+.crmain{display:flex;flex-direction:column;gap:12px;width:100%}
+@media (max-width:760px){.cr .crmain{display:contents}.cr .crhist{order:-3}.cr .crsky{order:-2}.cr .crpl{order:2}}
+.crhist{display:flex;gap:6px;overflow:hidden;mask-image:linear-gradient(90deg,#000 80%,transparent)}
+.crhist span{flex:none;padding:4px 10px;border-radius:999px;font:600 14px Fredoka,system-ui,sans-serif;background:#23304D;color:#A9BDE0}
+.crhist span.g{background:#123A24;color:#7BE3A4}.crhist span.y{background:#3A3214;color:#FFD86B}.crhist span.r{background:#3A1F24;color:#FF9AA2}
+.crhist span:first-child{animation:tpop .3s ease-out}
+.crsky{position:relative;height:clamp(260px,42vw,400px);border-radius:24px;overflow:hidden;background:#0B1736;box-shadow:inset 0 0 0 3px var(--line)}
+.crsky canvas{position:absolute;inset:0;width:100%;height:100%}
+.crbig{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(46px,8vw,84px);color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px rgba(255,201,60,.35);pointer-events:none;white-space:nowrap;transition:color .2s}
+.crbig.boom{color:#FF6B76;text-shadow:0 4px 0 rgba(0,0,0,.4),0 0 34px rgba(230,57,70,.6);animation:tshake .45s}
+.crbig.win{color:#7BE3A4}
+.crsub{position:absolute;left:50%;top:calc(38% + clamp(36px,5.5vw,56px));transform:translateX(-50%);padding:4px 14px;border-radius:999px;background:rgba(11,23,54,.7);color:#D4E2FF;font-weight:600;white-space:nowrap;pointer-events:none}
+.crbar{position:absolute;left:24px;right:24px;bottom:16px;height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+.crbar i{display:block;height:100%;width:100%;border-radius:99px;background:repeating-linear-gradient(-45deg,#E63946 0 10px,#fff 10px 20px);transform-origin:left}
+.crpl{background:#0F1D3D;border-radius:20px;padding:12px 14px;box-shadow:inset 0 0 0 2px var(--line)}
+.crpl h3{font:600 16px Fredoka,system-ui,sans-serif;color:var(--mut);display:flex;justify-content:space-between;margin-bottom:6px}
+.crpl .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;max-height:190px;overflow:auto}
+.crpl .p{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:#13244A;font-size:15px}
+.crpl .p b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crpl .p.me{box-shadow:inset 0 0 0 2px var(--gold)}
+.crpl .p .st{font-weight:600;color:var(--mut)}.crpl .p .st.g{color:#7BE3A4}.crpl .p .st.r{color:#FF9AA2}
+.crpl .empty{margin:4px 0;color:var(--mut);font-size:15px}
+</style>
+<div class="modal" id="gamesModal" hidden>
+  <div class="gcard" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+    <div class="ghead">
+      <h2 class="num" id="gTitle">Juegos</h2>
+      <div class="gtabs" role="tablist" aria-label="Elige un juego">
+        <button role="tab" id="tabCrash" data-g="crash" aria-selected="true" aria-controls="gCrash"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h13c2.5 0 4-2 4-4.5"/><path d="M5 19h14c1.5 0 2.5-1 2.5-2.5"/><path d="M6 15V9h8l2 6"/><path d="M9 9V6h3v3"/></svg>Crash</button>
+        <button role="tab" id="tabMines" data-g="mines" aria-selected="false" aria-controls="gMines"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18"/></svg>Mines</button>
+      </div>
+      <button class="ibtn" data-close aria-label="Cerrar juegos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="gCrash" role="tabpanel" aria-labelledby="tabCrash">
+      <div class="mn cr" id="cr">
+        <div class="side">
+          <label for="crBet">Apuesta
+            <span class="row"><input id="crBet" type="number" inputmode="numeric" min="25" max="500" step="1" value="25"><button type="button" class="mini" id="crHalf">½</button><button type="button" class="mini" id="crDouble">x2</button></span>
+          </label>
+          <label for="crAuto">Cobro automático
+            <span class="row"><input id="crAuto" type="number" inputmode="decimal" min="1.01" max="100" step="0.01" placeholder="Sin cobro automático"></span>
+          </label>
+          <span class="chips" id="crChips"><button type="button" data-a="1.5">x1.5</button><button type="button" data-a="2">x2</button><button type="button" data-a="3">x3</button><button type="button" data-a="10">x10</button><button type="button" data-a="0">Ninguno</button></span>
+          <div class="now" aria-live="polite"><small id="crNowLbl">Tu apuesta</small><b class="num" id="crNow">—</b><small id="crNext">Gana hasta 5,000 monedas por ronda</small></div>
+          <button class="btn main" id="crMain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Apostar</button>
+          <p class="res" id="crRes" role="status"></p>
+        </div>
+        <div class="crmain">
+          <div class="crhist" id="crHist" aria-label="Últimas rondas"></div>
+          <div class="crsky">
+            <canvas id="crCv" aria-hidden="true"></canvas>
+            <div class="crbig num" id="crBig" aria-live="off">x1.00</div>
+            <div class="crsub" id="crSub">Cargando ronda…</div>
+            <div class="crbar" id="crBar" hidden><i id="crBarI"></i></div>
+          </div>
+          <div class="crpl"><h3><span>Jugadores en esta ronda</span><span id="crCnt">0</span></h3><div class="rows" id="crPl"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="gMines" role="tabpanel" aria-labelledby="tabMines" hidden></div>
   </div>
 </div>
 
