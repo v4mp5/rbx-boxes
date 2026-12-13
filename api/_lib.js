@@ -10,6 +10,9 @@ export const GIFTS = {
 };
 export const INVITE_REWARD = 100;
 export const EARLY_LEAVE_PENALTY = 50; // si la persona invitada se sale antes de 3 días
+// Promoción: invites dobles (x2) hasta esta hora. Fuera de la promo todo vuelve solo a lo normal.
+export const INVITE_X2_UNTIL = Date.parse('2026-12-13T03:40:00Z'); // sábado 12 de dic, 9:40 p. m. hora de México
+export const inviteMult = (now = Date.now()) => (now < INVITE_X2_UNTIL ? 2 : 1);
 export const WITHDRAW_MIN = 10; // mínimo de Rbx por solicitud de retiro
 export const FAST_MIN = 12; // retiro rápido: mínimo de Rbx
 export const FAST_FEE = 0.15; // retiro rápido: comisión (se recibe el 85 %)
@@ -106,7 +109,7 @@ export const userState = async (id) => {
     hist: (hist || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean)
   };
 };
-export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD, withdrawMin: WITHDRAW_MIN, fastMin: FAST_MIN, fastFee: FAST_FEE });
+export const publicConfig = () => ({ now: Date.now(), gifts: GIFTS, inviteReward: INVITE_REWARD * inviteMult(), inviteX2Until: inviteMult() > 1 ? INVITE_X2_UNTIL : 0, withdrawMin: WITHDRAW_MIN, fastMin: FAST_MIN, fastFee: FAST_FEE });
 
 /* ---------- Logs para admins: cada evento importante se manda a un webhook de Discord ----------
    La URL va en la variable de Vercel DISCORD_LOGS_WEBHOOK (no en el código, porque el repo es público).

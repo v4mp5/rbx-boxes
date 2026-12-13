@@ -42,9 +42,18 @@ const api = async (path, body) => {
   try {
     const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
     let j = {}; try { j = await r.json(); } catch (e) {}
-    setTime(j.now); applyGifts(j.gifts); if (Number.isInteger(j.withdrawMin)) WMIN = j.withdrawMin; if (Number.isInteger(j.fastMin)) FMIN = j.fastMin; if (typeof j.fastFee === 'number') FFEE = j.fastFee;
+    setTime(j.now); applyGifts(j.gifts); if (Number.isInteger(j.withdrawMin)) WMIN = j.withdrawMin; if (Number.isInteger(j.fastMin)) FMIN = j.fastMin; if (typeof j.fastFee === 'number') FFEE = j.fastFee; if (Number.isInteger(j.inviteReward)) invPromo(j.inviteReward, j.inviteX2Until);
     return { ok: r.ok, status: r.status, j };
   } catch (e) { return { ok: false, status: 0, j: { error: 'Sin conexión, revisa tu internet' } }; }
+};
+// Invites dobles por tiempo limitado: el texto de la sección de invites muestra el premio actual
+let invT = 0;
+const invPromo = (reward, until) => {
+  const on = until > nowSrv().getTime();
+  const hora = on ? new Date(until).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) : '';
+  for (const b of document.querySelectorAll('.invAmt')) b.textContent = `${fmt(on ? reward : reward)} monedas${on ? ` ⚡ x2 hasta las ${hora}` : ''}`;
+  clearTimeout(invT);
+  if (on) invT = setTimeout(() => invPromo(Math.round(reward / 2), 0), until - nowSrv().getTime() + 500);
 };
 let toastT;
 const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); };

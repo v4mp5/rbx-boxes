@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { send, redis, K, INVITE_REWARD, EARLY_LEAVE_PENALTY, logEvent, publicId, CHAT } from '../_lib.js';
+import { send, redis, K, INVITE_REWARD, EARLY_LEAVE_PENALTY, inviteMult, logEvent, publicId, CHAT } from '../_lib.js';
 
 // POST /api/bot/invite — solo para el bot de Discord (clave secreta BOT_API_KEY).
 // { action: "valid" | "early_leave", inviterId, inviteeId }
@@ -8,19 +8,24 @@ import { send, redis, K, INVITE_REWARD, EARLY_LEAVE_PENALTY, logEvent, publicId,
 // { action: "avatars", users: [{ id, avatar }] } → el bot manda las fotos actuales de Discord (cuando alguien cambia su foto
 //  la vieja deja de existir); solo se actualizan jugadores que ya entraron a la página.
 // Estado guardado por persona invitada: "<inviterId>|1" (cuenta) o "<inviterId>|e" (se salió antes de 3 días).
+// Estado: "<inviterId>|<multiplicador>" (1 normal, 2 si fue durante invites dobles) o "<inviterId>|e" (se salió antes).
+// Si se sale antes, se descuenta el castigo por el mismo multiplicador con el que se pagó. ("|1" de antes = x1)
 const LUA = `local cur = redis.call('GET', KEYS[1])
 if ARGV[1] == 'valid' then
   if cur then return 0 end
-  redis.call('SET', KEYS[1], ARGV[2] .. '|1')
-  redis.call('HINCRBY', KEYS[2], 'coins', tonumber(ARGV[3]))
+  local m = tonumber(ARGV[5])
+  redis.call('SET', KEYS[1], ARGV[2] .. '|' .. m)
+  redis.call('HINCRBY', KEYS[2], 'coins', tonumber(ARGV[3]) * m)
   redis.call('HINCRBY', KEYS[2], 'invites', 1)
-  return 1
+  return m
 end
-if cur == ARGV[2] .. '|1' then
+local m = 0
+if cur == ARGV[2] .. '|1' then m = 1 elseif cur == ARGV[2] .. '|2' then m = 2 end
+if m > 0 then
   redis.call('SET', KEYS[1], ARGV[2] .. '|e')
-  redis.call('HINCRBY', KEYS[2], 'coins', -tonumber(ARGV[4]))
+  redis.call('HINCRBY', KEYS[2], 'coins', -tonumber(ARGV[4]) * m)
   redis.call('HINCRBY', KEYS[2], 'invites', -1)
-  return 1
+  return m
 end
 return 0`;
 
@@ -55,10 +60,10 @@ export default async function handler(req, res) {
   const snow = /^\d{17,20}$/;
   if (!['valid', 'early_leave'].includes(action) || !snow.test(inviterId) || !snow.test(inviteeId) || inviterId === inviteeId) return send(res, 400, { error: 'Datos no válidos' });
   try {
-    const changed = await redis('EVAL', LUA, 2, K.invite(inviteeId), K.user(inviterId), action, inviterId, INVITE_REWARD, EARLY_LEAVE_PENALTY);
-    if (changed === 1) await logEvent(action === 'valid'
-      ? `👥 <@${inviterId}> ganó **+${INVITE_REWARD} monedas** por invitar a <@${inviteeId}>`
-      : `🚪 <@${inviterId}> perdió **-${EARLY_LEAVE_PENALTY} monedas**: <@${inviteeId}> se salió antes de 3 días`);
-    send(res, 200, { ok: true, changed: changed === 1 });
+    const m = await redis('EVAL', LUA, 2, K.invite(inviteeId), K.user(inviterId), action, inviterId, INVITE_REWARD, EARLY_LEAVE_PENALTY, inviteMult());
+    if (m > 0) await logEvent(action === 'valid'
+      ? `👥 <@${inviterId}> ganó **+${INVITE_REWARD * m} monedas**${m > 1 ? ' (invites x2 ⚡)' : ''} por invitar a <@${inviteeId}>`
+      : `🚪 <@${inviterId}> perdió **-${EARLY_LEAVE_PENALTY * m} monedas**: <@${inviteeId}> se salió antes de 3 días`);
+    send(res, 200, { ok: true, changed: m > 0 });
   } catch (e) { send(res, 500, { error: 'Error de base de datos' }); }
 }
