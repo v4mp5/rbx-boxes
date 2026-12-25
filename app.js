@@ -24,11 +24,21 @@ const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) /
 /* ---------- Temporadas: la página cambia sola según la fecha de México ----------
    Navidad hasta el 25 de dic · Año Nuevo del 26 de dic al 6 de ene.
    Para ver un tema antes de tiempo: ?tema=anonuevo o ?tema=navidad (solo cambia el diseño). */
-const TEMA = new URLSearchParams(location.search).get('tema');
+// Al abrir ?tema=anonuevo una vez, se queda guardado en ese dispositivo hasta que el tema llegue solo (?tema=auto lo quita).
+const TEMA = (() => {
+  const q = new URLSearchParams(location.search).get('tema');
+  try {
+    if (q === 'auto') { localStorage.removeItem('rbxBoxes.tema'); return null; }
+    if (q === 'navidad') { localStorage.removeItem('rbxBoxes.tema'); return q; }
+    if (q === 'anonuevo') { localStorage.setItem('rbxBoxes.tema', q); return q; }
+    return localStorage.getItem('rbxBoxes.tema');
+  } catch (e) { return q; }
+})();
 const mxLocal = () => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()); const g = (t) => +p.find((x) => x.type === t).value; return { y: g('year'), m: g('month'), d: g('day') }; };
 const seasonOf = (t) => ((t.m === 12 && t.d >= 26) || (t.m === 1 && t.d <= 6) ? 'ny' : 'xmas');
-const season = () => (TEMA === 'anonuevo' ? 'ny' : TEMA === 'navidad' ? 'xmas' : seasonOf(timeOk ? mx() : mxLocal()));
+const season = () => (TEMA === 'anonuevo' && seasonOf(timeOk ? mx() : mxLocal()) === 'ny' ? (clearTema(), 'ny') : TEMA === 'anonuevo' ? 'ny' : TEMA === 'navidad' ? 'xmas' : seasonOf(timeOk ? mx() : mxLocal()));
 let SEASON = '';
+function clearTema() { try { localStorage.removeItem('rbxBoxes.tema'); } catch (e) { /* nada */ } }
 const NY = () => SEASON === 'ny';
 // Calendario de Año Nuevo: 7 puertas del 26 de dic al 1 de ene (igual que en el servidor)
 const NY_REWARDS = [10, 15, 15, 20, 25, 30, 150];
