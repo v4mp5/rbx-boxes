@@ -4,9 +4,9 @@ import crypto from 'node:crypto';
 
 /* ---------- configuración del juego (fuente oficial de precios y probabilidades) ---------- */
 export const GIFTS = {
-  basico: { price: 120, items: [[5, 50], [8, 40], [15, 7], [40, 3]] },
-  epico: { price: 360, items: [[15, 60], [35, 28], [50, 10], [80, 2]] },
-  legendario: { price: 1200, items: [[70, 69], [125, 25], [160, 3.5], [250, 2.5]] }
+  basico: { price: 120, items: [[3, 66], [8, 28.5], [25, 5], [100, 0.5]] },
+  epico: { price: 360, items: [[12, 56], [25, 38.5], [75, 5], [300, 0.5]] },
+  legendario: { price: 1200, items: [[50, 54.5], [100, 40.5], [250, 4.5], [1000, 0.5]] }
 };
 export const INVITE_REWARD = 100;
 export const EARLY_LEAVE_PENALTY = 50; // si la persona invitada se sale antes de 3 días
