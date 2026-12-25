@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent, who, chatSystem } from './_lib.js';
+import plinko from './_plinko.js';
 
 // Mines: cuadrícula de 5×5 con 1 a 24 minas. Se apuesta con monedas.
 // Pago al cobrar = apuesta × 0.84 × (probabilidad inversa de haber llegado hasta ahí), con tope de 5,000 monedas.
@@ -80,6 +81,7 @@ const readGame = async (id) => {
 };
 
 export default async function handler(req, res) {
+  if (req.query && req.query.g === 'plinko') return plinko(req, res); // Plinko comparte esta función (límite de 12 en Vercel)
   const s = readSession(req);
   if (req.method === 'GET') {
     if (!s) return send(res, 200, { game: null, config: MINES });

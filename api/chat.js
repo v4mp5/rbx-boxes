@@ -41,11 +41,11 @@ export default async function handler(req, res) {
     try {
       const uid = await redis('GET', `rbx:pid:${pid}`);
       if (!uid) return send(res, 404, { error: 'No se encontró a este jugador' });
-      const f = ['name', 'avatar', 'opened', 'won', 'best_v', 'invites', 'withdrawn', 'cgames', 'mgames'];
+      const f = ['name', 'avatar', 'opened', 'won', 'best_v', 'invites', 'withdrawn', 'cgames', 'mgames', 'pgames'];
       const v = await redis('HMGET', K.user(uid), ...f);
       const o = Object.fromEntries(f.map((k, i) => [k, v[i]]));
       const n = (k) => parseInt(o[k] || '0', 10) || 0;
-      return send(res, 200, { profile: { name: o.name || 'Jugador', avatar: o.avatar || '', opened: n('opened'), won: n('won'), best: n('best_v'), invites: n('invites'), withdrawn: n('withdrawn'), crash: n('cgames'), mines: n('mgames') }, now: Date.now() });
+      return send(res, 200, { profile: { name: o.name || 'Jugador', avatar: o.avatar || '', opened: n('opened'), won: n('won'), best: n('best_v'), invites: n('invites'), withdrawn: n('withdrawn'), crash: n('cgames'), mines: n('mgames'), plinko: n('pgames') }, now: Date.now() });
     } catch { return send(res, 500, { error: 'No se pudieron cargar sus estadísticas' }); }
   }
   if (req.method === 'GET') {

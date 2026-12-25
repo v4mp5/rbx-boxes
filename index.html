@@ -506,6 +506,12 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .crpl .p b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crpl .p.me{box-shadow:inset 0 0 0 2px var(--gold)}
 .crpl .p .st{font-weight:600;color:var(--mut)}.crpl .p .st.g{color:#7BE3A4}.crpl .p .st.r{color:#FF9AA2}
+.plmain{display:flex;flex-direction:column;gap:12px;min-width:0}.pl .crhist{min-height:27px}
+.plbd{position:relative;width:100%;aspect-ratio:1.28;max-height:560px;border-radius:24px;overflow:hidden;box-shadow:inset 0 0 0 3px var(--line)}
+.plbd canvas{position:absolute;inset:0;width:100%;height:100%}
+.pl .chips button{flex:1}.pl .chips{flex-wrap:nowrap}
+@media (max-width:760px){.pl .plmain{display:contents}.pl .crhist{order:-3}.pl .plbd{order:-2;aspect-ratio:1/1.02}}
+@media (max-width:480px){.gtabs{gap:2px}.gtabs button{padding:0 10px;gap:6px;font-size:16px}}
 .crpl .empty{margin:4px 0;color:var(--mut);font-size:15px}
 </style>
 <div class="modal" id="gamesModal" hidden>
@@ -515,6 +521,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
       <div class="gtabs" role="tablist" aria-label="Elige un juego">
         <button role="tab" id="tabCrash" data-g="crash" aria-selected="true" aria-controls="gCrash"><svg class="xm-only" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h13c2.5 0 4-2 4-4.5"/><path d="M5 19h14c1.5 0 2.5-1 2.5-2.5"/><path d="M6 15V9h8l2 6"/><path d="M9 9V6h3v3"/></svg><svg class="ny-only" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l-3-3c1-5 5-9 14-9 0 9-4 13-9 14z"/><circle cx="14.5" cy="9.5" r="1.5"/><path d="M6 12H3l3-4M12 18v3l4-3M5 16c-1.500 1-2 4-2 5 1 0 4-.5 5-2"/></svg>Crash</button>
         <button role="tab" id="tabMines" data-g="mines" aria-selected="false" aria-controls="gMines"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18"/></svg>Mines</button>
+        <button role="tab" id="tabPlinko" data-g="plinko" aria-selected="false" aria-controls="gPlinko"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4" r="2.200"/><circle cx="7.500" cy="11" r="1.800"/><circle cx="16.500" cy="11" r="1.800"/><circle cx="3.500" cy="18" r="1.800"/><circle cx="12" cy="18" r="1.800"/><circle cx="20.500" cy="18" r="1.800"/></svg>Plinko</button>
       </div>
       <button class="ibtn" data-close aria-label="Cerrar juegos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -545,6 +552,23 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
       </div>
     </div>
     <div id="gMines" role="tabpanel" aria-labelledby="tabMines" hidden></div>
+    <div id="gPlinko" role="tabpanel" aria-labelledby="tabPlinko" hidden>
+      <div class="mn pl" id="pl">
+        <div class="side">
+          <label for="plBet">Apuesta
+            <span class="row"><input id="plBet" type="number" inputmode="numeric" min="10" max="500" step="1" value="10"><button type="button" class="mini" id="plHalf">½</button><button type="button" class="mini" id="plDouble">x2</button></span>
+          </label>
+          <div class="lbl"><span id="plRiskLbl">Riesgo</span><span class="chips" id="plRisk" role="group" aria-labelledby="plRiskLbl"><button type="button" data-r="bajo">Bajo</button><button type="button" data-r="medio">Medio</button><button type="button" data-r="alto">Alto</button></span></div>
+          <div class="now"><small>Premio máximo</small><b class="num" id="plTop">—</b><small id="plOdds">Sale 1 de cada 2,048 bolas</small></div>
+          <button class="btn main" id="plMain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Soltar</button>
+          <p class="res" id="plRes" role="status"></p>
+        </div>
+        <div class="plmain">
+          <div class="crhist" id="plHist" aria-label="Tus últimas bolas"></div>
+          <div class="plbd"><canvas id="plCv" aria-hidden="true"></canvas></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 

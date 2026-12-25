@@ -65,7 +65,7 @@ const okHit = (h) => h && isGift(h.k) && [0, 1, 2, 3].includes(h.t);
 const applyState = (j) => {
   if (!j || !j.user) { me = null; S = { ...EMPTY }; return; }
   me = j.user;
-  S = { withdrawn: j.withdrawn | 0, coins: j.coins | 0, rbx: j.rbx | 0, claimed: Array.isArray(j.claimed) ? j.claimed : [], hist: (j.hist || []).filter(okHit), opened: j.opened | 0, spent: j.spent | 0, won: j.won | 0, best: j.best || null, invites: j.invites | 0 };
+  S = { withdrawn: j.withdrawn | 0, coins: (j.coins | 0) - plBalls.reduce((a, b) => a + b.pay, 0), rbx: j.rbx | 0, claimed: Array.isArray(j.claimed) ? j.claimed : [], hist: (j.hist || []).filter(okHit), opened: j.opened | 0, spent: j.spent | 0, won: j.won | 0, best: j.best || null, invites: j.invites | 0 };
 };
 const api = async (path, body) => {
   try {
@@ -598,20 +598,21 @@ $('mBet').addEventListener('input', mRender);
 $('mBet').addEventListener('change', () => { $('mBet').value = mBetVal(); mRender(); });
 mInit(); mRender();
 
-/* ---------- Ventana de juegos (Crash + Mines). Mines sigue también en la pantalla principal:
+/* ---------- Ventana de juegos (Crash, Mines y Plinko). Mines sigue también en la pantalla principal:
    al abrir su pestaña, el mismo tablero se mueve a la ventana y al cerrar vuelve a su lugar. ---------- */
 let gOpen = false, gTab = 'crash';
 const setTab = (t) => {
   gTab = t;
   for (const b of document.querySelectorAll('.gtabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.g === t));
-  $('gCrash').hidden = t !== 'crash'; $('gMines').hidden = t !== 'mines';
+  $('gCrash').hidden = t !== 'crash'; $('gMines').hidden = t !== 'mines'; $('gPlinko').hidden = t !== 'plinko';
   if (t === 'mines') { $('gMines').appendChild($('mn')); mRender(); } else $('mines').appendChild($('mn'));
   if (t === 'crash') crStart(); else crStop();
+  if (t === 'plinko') plStart(); else plStop();
 };
 const openGames = (t) => { gOpen = true; $('gamesModal').hidden = false; setTab(t || gTab); $('gamesModal').querySelector(`[data-g="${gTab}"]`).focus(); };
-const closeGames = () => { gOpen = false; crStop(); $('mines').appendChild($('mn')); $('gamesModal').hidden = true; $('meBtn')?.focus(); };
+const closeGames = () => { gOpen = false; crStop(); plStop(); $('mines').appendChild($('mn')); $('gamesModal').hidden = true; $('meBtn')?.focus(); };
 document.querySelector('.gtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) setTab(b.dataset.g); });
-document.querySelector('.gtabs').addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const n = gTab === 'crash' ? 'mines' : 'crash'; setTab(n); $('gamesModal').querySelector(`[data-g="${n}"]`).focus(); });
+document.querySelector('.gtabs').addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const L = ['crash', 'mines', 'plinko'], n = L[(L.indexOf(gTab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]; setTab(n); $('gamesModal').querySelector(`[data-g="${n}"]`).focus(); });
 $('gamesModal').addEventListener('click', (e) => { if (e.target === $('gamesModal') || e.target.closest('[data-close]')) closeGames(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && gOpen) closeGames(); });
 
@@ -860,6 +861,148 @@ $('crPl').addEventListener('error', (e) => { const im = e.target; if (im.tagName
 addEventListener('resize', () => { if (crRun) crSize(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && crRun) crPoll(); });
 
+/* ---------- Plinko: la bola (uva en Año Nuevo, bola de nieve en Navidad) rebota por 12 filas y cae en un multiplicador.
+   El camino llega ya sorteado del servidor; aquí solo se dibuja. Las monedas del premio se muestran cuando la bola cae. ---------- */
+let PLC = { min: 10, max: 500, cap: 5000, rows: 12, mults: { bajo: [7, 2.5, 1.6, 1.2, 1, 0.8, 0.4, 0.8, 1, 1.2, 1.6, 2.5, 7], medio: [25, 8, 3, 1.7, 0.9, 0.5, 0.4, 0.5, 0.9, 1.7, 3, 8, 25], alto: [50, 15, 5, 2.2, 0.7, 0.3, 0.2, 0.3, 0.7, 2.2, 5, 15, 50] } };
+let plRun = false, plRaf = 0, plBusy = false, plRisk = 'medio', plBalls = [], plHits = [], plBinHit = [], plLast = [], plBg = null, plBgS = '', plPrev = 0, plLoaded = false;
+const plCv = $('plCv'), plG = plCv.getContext('2d');
+let plW = 0, plH = 0, plD = 1;
+const plBetVal = () => Math.max(PLC.min, Math.min(PLC.max, Math.floor(Number($('plBet').value) || PLC.min)));
+// Lo que de verdad paga cada casilla con esta apuesta (con el tope de 5,000 ya aplicado)
+const plPay = (m) => Math.min(PLC.cap, Math.floor(plBetVal() * Math.round(m * 10) / 10));
+const plMult = (m) => Math.min(m, PLC.cap / plBetVal());
+const plTxt = (m) => String(+(m >= 10 ? m.toFixed(1) : m.toFixed(2)));
+const plSize = () => { const r = plCv.getBoundingClientRect(); if (!r.width) return; plD = Math.min(2, devicePixelRatio || 1); plW = r.width; plH = r.height; plCv.width = Math.round(plW * plD); plCv.height = Math.round(plH * plD); plBg = null; };
+const plGeo = () => { const s = plW / 14.4, top = plH * 0.13, bin = Math.max(24, plH * 0.075), bot = plH - bin - 16; return { s, top, bin, dy: (bot - top) / 12, cx: plW / 2, binY: plH - bin - 8 }; };
+const plDrawBg = () => {
+  const L = document.createElement('canvas'); L.width = plCv.width; L.height = plCv.height;
+  const c = L.getContext('2d'); c.scale(plD, plD);
+  const ny = NY(), g = plGeo(), sky = c.createLinearGradient(0, 0, 0, plH);
+  if (ny) { sky.addColorStop(0, '#1E190F'); sky.addColorStop(0.5, '#0E0C08'); sky.addColorStop(1, '#17130B'); } else { sky.addColorStop(0, '#17306A'); sky.addColorStop(0.6, '#0B1736'); sky.addColorStop(1, '#13244A'); }
+  c.fillStyle = sky; c.fillRect(0, 0, plW, plH);
+  const h = c.createRadialGradient(g.cx, 0, 10, g.cx, 0, plH * 0.7); h.addColorStop(0, ny ? 'rgba(255,220,130,.28)' : 'rgba(180,210,255,.25)'); h.addColorStop(1, 'rgba(255,220,130,0)'); c.fillStyle = h; c.fillRect(0, 0, plW, plH);
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // a los lados del triángulo: fuegos artificiales (Año Nuevo) o pinos con nieve (Navidad)
+  if (ny) {
+    for (const [fx, fy, r, c1, c2] of [[0.13, 0.2, 0.1, '#F2C14E', '#FBF7EC'], [0.87, 0.17, 0.115, '#FBF7EC', '#F2C14E'], [0.24, 0.09, 0.05, '#D9A531', '#FFDC82'], [0.75, 0.4, 0, '#fff', '#fff'], [0.06, 0.46, 0.05, '#FFDC82', '#D9A531'], [0.95, 0.47, 0.045, '#D9A531', '#FBF7EC']]) {
+      const R = r * plW; c.lineWidth = Math.max(1, R * 0.045); c.lineCap = 'round'; c.globalAlpha = 0.55;
+      for (let i = 0; R && i < 16; i++) { const a = i / 16 * Math.PI * 2, q = i % 2 ? R * 0.7 : R; c.strokeStyle = c.fillStyle = i % 2 ? c2 : c1; c.beginPath(); c.moveTo(fx * plW + Math.cos(a) * q * 0.4, fy * plH + Math.sin(a) * q * 0.4); c.lineTo(fx * plW + Math.cos(a) * q * 0.85, fy * plH + Math.sin(a) * q * 0.85); c.stroke(); c.beginPath(); c.arc(fx * plW + Math.cos(a) * q, fy * plH + Math.sin(a) * q, R * 0.05, 0, 7); c.fill(); }
+    }
+  } else {
+    for (const [tx, ty, sz] of [[0.1, 0.5, 0.17], [0.2, 0.32, 0.1], [0.9, 0.5, 0.17], [0.8, 0.32, 0.1]]) { const x = tx * plW, y = ty * plH, z = sz * plW; for (let i = 0; i < 3; i++) { c.fillStyle = '#146B3D'; c.beginPath(); c.moveTo(x, y - z * (1.25 - i * 0.32)); c.lineTo(x - z * (0.34 + i * 0.1), y - z * (0.55 - i * 0.28)); c.lineTo(x + z * (0.34 + i * 0.1), y - z * (0.55 - i * 0.28)); c.fill(); } c.fillStyle = '#EAF4FF'; c.beginPath(); c.moveTo(x, y - z * 1.25); c.lineTo(x - z * 0.12, y - z * 1.06); c.lineTo(x + z * 0.12, y - z * 1.06); c.fill(); }
+  }
+  c.globalAlpha = 1; c.fillStyle = ny ? '#FFDC82' : '#fff';
+  for (let i = 0; i < 60; i++) { c.globalAlpha = 0.15 + rnd() * 0.45; c.beginPath(); c.arc(rnd() * plW, rnd() * plH, 0.4 + rnd() * 1.2, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  // regalo de arriba, de donde sale la bola
+  const b = Math.min(g.s * 1.5, g.top * 0.75), y = 4; c.fillStyle = '#F2C14E'; c.beginPath(); c.roundRect(g.cx - b * 0.8, y + b * 0.28, b * 1.6, b * 0.5, b * 0.1); c.fill();
+  c.fillStyle = '#A67A1E'; c.beginPath(); c.roundRect(g.cx - b * 0.92, y + b * 0.66, b * 1.84, b * 0.2, b * 0.08); c.fill();
+  c.fillStyle = ny ? '#FBF7EC' : '#E63946'; c.fillRect(g.cx - b * 0.12, y + b * 0.28, b * 0.24, b * 0.58);
+  c.beginPath(); c.ellipse(g.cx - b * 0.26, y + b * 0.16, b * 0.26, b * 0.14, 0.4, 0, 7); c.ellipse(g.cx + b * 0.26, y + b * 0.16, b * 0.26, b * 0.14, -0.4, 0, 7); c.fill();
+  plBg = L; plBgS = SEASON;
+};
+const plBallDraw = (c, x, y, r, a) => {
+  c.save(); c.translate(x, y);
+  if (NY()) { // uva dorada con su hojita
+    const gr = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); gr.addColorStop(0, '#FFF6D8'); gr.addColorStop(0.45, '#F2C14E'); gr.addColorStop(1, '#B07C17');
+    c.shadowColor = 'rgba(255,214,110,.9)'; c.shadowBlur = r * 1.3; c.fillStyle = gr; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.shadowBlur = 0;
+    c.rotate(a); c.fillStyle = '#5FB878'; c.beginPath(); c.ellipse(r * 0.35, -r * 1.02, r * 0.45, r * 0.22, -0.5, 0, 7); c.fill();
+  } else { const gr = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#B9D3F5'); c.shadowColor = 'rgba(255,255,255,.8)'; c.shadowBlur = r; c.fillStyle = gr; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); }
+  c.restore();
+};
+const plMix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+const plDraw = (ts) => {
+  if (!plRun) return;
+  plRaf = requestAnimationFrame(plDraw);
+  const dt = Math.min(50, ts - (plPrev || ts)); plPrev = ts;
+  if (!plW) plSize(); if (!plW) return;
+  if (!plBg || plBgS !== SEASON) plDrawBg();
+  const c = plG, g = plGeo(), ny = NY(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(plBg, 0, 0); c.setTransform(plD, 0, 0, plD, 0, 0);
+  // clavijas (brillan cuando la bola las toca)
+  const pr = Math.max(2.2, g.s * 0.1), xm = ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF'];
+  for (let r = 0; r < 12; r++) for (let j = 0; j < r + 3; j++) {
+    const x = g.cx + (j - (r + 2) / 2) * g.s, y = g.top + r * g.dy, k = r * 20 + j, h = plHits[k] || 0;
+    if (h > 0) { plHits[k] = h - dt / 350; c.globalAlpha = h * 0.6; c.fillStyle = '#FFDC82'; c.beginPath(); c.arc(x, y, pr * (1.6 + (1 - h) * 2.4), 0, 7); c.fill(); c.globalAlpha = 1; }
+    c.fillStyle = h > 0 ? '#fff' : ny ? ((r + j) % 3 ? '#F4E3B2' : '#F2C14E') : xm[(r + j) % 4]; c.beginPath(); c.arc(x, y, pr, 0, 7); c.fill();
+  }
+  // casillas: doradas en las orillas, oscuras en el centro
+  const ms = PLC.mults[plRisk], fs = Math.max(9, Math.min(17, g.s * 0.36)); c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = 0; i < 13; i++) {
+    const t = Math.abs(i - 6) / 6, h = Math.max(0, plBinHit[i] || 0); if (h) plBinHit[i] = h - dt / 500;
+    const x = g.cx + (i - 6) * g.s, w = g.s * 0.92, y = g.binY + Math.sin(h * Math.PI) * 6;
+    c.fillStyle = ny ? plMix([58, 50, 34], [242, 193, 78], t) : plMix([36, 66, 128], [230, 57, 70], t); if (h) { c.shadowColor = '#FFDC82'; c.shadowBlur = 22 * h; }
+    c.beginPath(); c.roundRect(x - w / 2, y, w, g.bin, Math.min(9, g.s * 0.2)); c.fill(); c.shadowBlur = 0;
+    if (h) { c.globalAlpha = h * 0.55; c.fillStyle = '#fff'; c.fill(); c.globalAlpha = 1; }
+    const tx = (plW > 520 ? 'x' : '') + plTxt(plMult(ms[i])); let f = fs; c.fillStyle = ny && t > 0.45 ? '#17130A' : '#FBF7EC'; c.font = `700 ${f}px Fredoka, sans-serif`;
+    const tw = c.measureText(tx).width; if (tw > w - 3) c.font = `700 ${f * (w - 3) / tw}px Fredoka, sans-serif`; c.fillText(tx, x, y + g.bin / 2 + 1);
+  }
+  // bolas
+  const STEP = reduce ? 45 : 165, R = Math.max(5, g.s * 0.27);
+  for (const b of plBalls) {
+    b.t += dt; const st = Math.min(12, Math.floor(b.t / STEP)), f = Math.min(1, b.t / STEP - st), off = (n) => { let k = 0; for (let i = 0; i < n; i++) k += b.path[i]; return (k - n / 2) * g.s; };
+    if (st > b.st) { // tocó la clavija de la fila st-1
+      const r = st - 1, k = b.path.slice(0, r).reduce((a, x) => a + x, 0); plHits[r * 20 + k + 1] = 1; b.st = st;
+      tone(520 + r * 45, 0.05, 'triangle', 0.018);
+    }
+    // st = 0: cae del regalo a la primera clavija; después rebota de fila en fila; el último tramo termina en la casilla
+    const rest = pr + R * 0.8, yOf = (n) => (n >= 12 ? g.binY + g.bin * 0.2 : g.top + n * g.dy - rest);
+    let x, y;
+    if (st === 0) { const y0 = g.top * 0.5; x = g.cx; y = y0 + (yOf(0) - y0) * f * f; } else { const n = st - 1, x0 = off(n), x1 = off(st); x = g.cx + x0 + (x1 - x0) * f; y = yOf(n) + (yOf(n + 1) - yOf(n)) * (1.9 * f * f - 0.9 * f); }
+    if (b.t >= STEP * 13) { b.done = true; continue; }
+    plBallDraw(c, x, y, R, b.t / 260);
+  }
+  for (const b of plBalls.filter((q) => q.done)) plLand(b, true);
+};
+const plLand = (b, show) => {
+  plBalls = plBalls.filter((q) => q !== b);
+  const before = S.coins; S.coins += b.pay; renderAll(); if (b.pay) countUp($('coins'), before, S.coins);
+  plBinHit[b.bin] = 1; const win = b.pay > b.bet, even = b.pay === b.bet, x = b.pay / b.bet;
+  plLast.unshift({ x, win, big: x >= 5 }); plLast.length = Math.min(plLast.length, 14);
+  $('plHist').innerHTML = plLast.map((h) => `<span class="${h.big ? 'y' : h.win ? 'g' : h.x < 1 ? 'r' : ''}">x${plTxt(h.x)}</span>`).join('');
+  $('plRes').style.color = win ? '#3DCB7A' : even ? 'var(--ink)' : '#FF9AA2';
+  $('plRes').textContent = `x${plTxt(x)} · ${win ? `¡Ganaste ${fmt(b.pay)} monedas!` : `Te regresa ${fmt(b.pay)} de ${fmt(b.bet)}`}`;
+  if (show && win) { [659, 880].forEach((f, i) => tone(f, 0.2, 'triangle', 0.06, i * 0.07)); if (x >= 5) burst($('pl').querySelector('.plbd'), NY() ? NY_PAL : ['#3DCB7A', '#FFC93C', '#fff', '#E63946'], x >= 15 ? 140 : 70); } else if (show) tone(200, 0.12, 'sine', 0.04);
+  plUI();
+};
+// Al salir de la pestaña o cerrar, las bolas que van en el aire terminan de una vez para que el saldo quede bien
+const plFlush = () => { for (const b of [...plBalls]) plLand(b, false); };
+const plUI = () => {
+  const air = plBalls.length > 0 || plBusy, ms = PLC.mults[plRisk], bet = plBetVal();
+  for (const el of [$('plBet'), $('plHalf'), $('plDouble'), ...$('plRisk').children]) el.disabled = air;
+  for (const b of $('plRisk').children) b.setAttribute('aria-pressed', String(b.dataset.r === plRisk));
+  $('plTop').textContent = `${fmt(plPay(ms[0]))} monedas`;
+  // probabilidad real del premio máximo (con apuestas altas varias casillas llegan al tope)
+  const ways = [1, 12, 66, 220, 495, 792, 924, 792, 495, 220, 66, 12, 1].reduce((t, w, i) => t + (plPay(ms[i]) === plPay(ms[0]) ? w : 0), 0);
+  $('plOdds').textContent = `Sale 1 de cada ${fmt(Math.round(4096 / ways))} bolas`;
+  const m = $('plMain'); m.textContent = me ? `Soltar ${fmt(bet)}` : 'Entra con Discord para jugar'; m.disabled = !!me && (plBusy || plBalls.length >= 5);
+};
+const plStart = () => {
+  if (plRun) return; plRun = true; plSize(); plPrev = 0; plUI(); plRaf = requestAnimationFrame(plDraw);
+  if (!plLoaded) api('/api/mines?g=plinko').then(({ ok, j }) => { if (ok && j.config && j.config.mults) { PLC = { ...PLC, ...j.config }; plLoaded = true; plUI(); } });
+};
+const plStop = () => { if (!plRun) return; plRun = false; cancelAnimationFrame(plRaf); plFlush(); };
+$('plMain').addEventListener('click', async () => {
+  if (!me) { location.href = '/api/auth/login'; return; }
+  if (plBusy || plBalls.length >= 5) return;
+  const bet = plBetVal(), err = (t) => { $('plRes').style.color = '#FF9AA2'; $('plRes').textContent = t; }; $('plBet').value = bet;
+  if (S.coins < bet) { err('No tienes suficientes monedas'); return; }
+  plBusy = true; plUI();
+  const { ok, j } = await api('/api/mines?g=plinko', { bet, risk: plRisk });
+  plBusy = false;
+  if (!ok) { err(j.error || 'Algo falló, intenta de nuevo'); plUI(); return; }
+  const b = { path: j.path, bin: j.bin, pay: j.pay, bet, t: 0, st: 0 }; plBalls.push(b);
+  // saldo real del servidor menos los premios de las bolas que todavía no caen
+  S.coins = j.coins - plBalls.reduce((a, q) => a + q.pay, 0); renderAll(); plUI();
+  if (!plRun) plFlush();
+});
+$('plRisk').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) { plRisk = b.dataset.r; plUI(); } });
+$('plHalf').addEventListener('click', () => { $('plBet').value = Math.max(PLC.min, Math.floor(plBetVal() / 2)); plUI(); });
+$('plDouble').addEventListener('click', () => { $('plBet').value = Math.min(PLC.max, plBetVal() * 2, Math.max(PLC.min, S.coins)); plUI(); });
+$('plBet').addEventListener('input', plUI);
+$('plBet').addEventListener('change', () => { $('plBet').value = plBetVal(); plUI(); });
+addEventListener('resize', () => { if (plRun) plSize(); });
+document.addEventListener('visibilitychange', () => { plPrev = 0; });
+
 /* ---------- Chat (burbuja flotante). Revisa mensajes nuevos cada 2.5 s solo mientras está abierto;
    cerrado, el aviso de no leídos llega con la consulta normal de monedas. ---------- */
 let chOpen = false, chLast = 0, chTimer = 0, chBusy = false, chSeen = 0, chLoaded = false;
@@ -909,7 +1052,7 @@ const openProfile = async (pid) => {
   const p = j.profile;
   $('pfName').textContent = p.name;
   $('pfAv').innerHTML = p.avatar ? `<img src="${esc(p.avatar.replace('size=64', 'size=128'))}" alt="">` : `<span style="background:${chColor(p.name)}">${esc(([...p.name][0] || '?').toUpperCase())}</span>`;
-  $('pfStats').innerHTML = [['Regalos abiertos', fmt(p.opened)], ['Rbx ganados', fmt(p.won)], ['Mejor premio', p.best ? `${fmt(p.best)} Rbx` : '—'], ['Rbx retirados', fmt(p.withdrawn)], ['Rondas de Crash', fmt(p.crash)], ['Partidas de Mines', fmt(p.mines)], ['Invites válidas', fmt(p.invites)]]
+  $('pfStats').innerHTML = [['Regalos abiertos', fmt(p.opened)], ['Rbx ganados', fmt(p.won)], ['Mejor premio', p.best ? `${fmt(p.best)} Rbx` : '—'], ['Rbx retirados', fmt(p.withdrawn)], ['Rondas de Crash', fmt(p.crash)], ['Partidas de Mines', fmt(p.mines)], ['Bolas de Plinko', fmt(p.plinko || 0)], ['Invites válidas', fmt(p.invites)]]
     .map(([l, v]) => `<div class="stat"><small>${l}</small><span class="num">${v}</span></div>`).join('');
 };
 $('chatList').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) openProfile(b.dataset.p); });
@@ -945,13 +1088,13 @@ setInterval(() => { if (applySeason()) renderAll(); else { countdown(); renderDo
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
 let polling = false;
 const poll = async () => {
-  if (!me || busy || polling || document.hidden || !$('modal').hidden || !$('invModal').hidden || !$('wdModal').hidden) return;
+  if (!me || busy || polling || plBusy || plBalls.length || document.hidden || !$('modal').hidden || !$('invModal').hidden || !$('wdModal').hidden) return;
   polling = true;
   try {
     const { ok, status, j } = await api('/api/poll');
     if (status === 401) { applyState(null); renderAll(); return; }
     if (ok && Number.isInteger(j.chat)) chBadge(j.chat);
-    if (!ok || busy || (j.coins === S.coins && j.invites === S.invites && j.rbx === S.rbx)) return;
+    if (!ok || busy || plBusy || plBalls.length || (j.coins === S.coins && j.invites === S.invites && j.rbx === S.rbx)) return;
     const before = S.coins;
     await refresh();
     if (busy) return;
