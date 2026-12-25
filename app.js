@@ -1009,15 +1009,22 @@ let chOpen = false, chLast = 0, chTimer = 0, chBusy = false, chSeen = 0, chLoade
 try { chSeen = Number(localStorage.getItem('rbxBoxes.chatSeen')) || 0; } catch (e) {}
 const chSaveSeen = (n) => { chSeen = Math.max(chSeen, n); try { localStorage.setItem('rbxBoxes.chatSeen', String(chSeen)); } catch (e) {} };
 const chBadge = (latest) => { const n = Math.max(0, latest - chSeen); $('chatDot').hidden = chOpen || n <= 0; $('chatDot').textContent = n > 9 ? '9+' : String(n); };
-// Día y hora del mensaje, ej. "25 dic, 5:47 p.m." (con el año solo si no es de este año)
-const chTime = (t) => { const d = new Date(t), o = { day: 'numeric', month: 'short' }; if (d.getFullYear() !== nowSrv().getFullYear()) o.year = 'numeric'; return `${d.toLocaleDateString('es-MX', o).replace('.', '')}, ${d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}`; };
+// Día y hora del mensaje: "Hoy, 5:47 p.m.", "Ayer, 5:47 p.m." o "23 dic, 5:47 p.m." (con el año solo si no es de este año)
+const chTime = (t) => {
+  const d = new Date(t), n = nowSrv(), day = (x) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5, ago = day(n) - day(d);
+  const o = { day: 'numeric', month: 'short' }; if (d.getFullYear() !== n.getFullYear()) o.year = 'numeric';
+  const label = ago === 0 ? 'Hoy' : ago === 1 ? 'Ayer' : d.toLocaleDateString('es-MX', o).replace('.', '');
+  return `${label}, ${d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}`;
+};
+// Con el chat abierto a medianoche, "Hoy" pasa a "Ayer" solo
+setInterval(() => { for (const el of document.querySelectorAll('#chatList time[data-at]')) { const x = chTime(+el.dataset.at); if (el.textContent !== x) el.textContent = x; } }, 60000);
 const chColor = (name) => ['#E63946', '#1F9D5A', '#2F6FD6', '#C9951A'][[...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4];
 const chMsg = (m) => {
   if (m.sys) return `<div class="cm sys"><p>${esc(m.text)}</p></div>`;
   const nm = m.name || 'Jugador', mine = me && me.name === nm && me.avatar === (m.avatar || '');
   const av = m.avatar ? `<img class="av" src="${esc(m.avatar)}" alt="" loading="lazy">` : `<span class="av" style="background:${chColor(nm)}">${esc(([...nm][0] || '?').toUpperCase())}</span>`;
   const who = m.p ? `<button class="cav" data-p="${esc(m.p)}" aria-label="Ver estadísticas de ${esc(nm)}">${av}</button>` : av;
-  return `<div class="cm${mine ? ' mine' : ''}">${who}<div class="bb"><b${m.p ? ` class="cname" data-p="${esc(m.p)}"` : ''}>${esc(nm)}</b><time>${chTime(m.at)}</time><p>${esc(m.text)}</p></div></div>`;
+  return `<div class="cm${mine ? ' mine' : ''}">${who}<div class="bb"><b${m.p ? ` class="cname" data-p="${esc(m.p)}"` : ''}>${esc(nm)}</b><time data-at="${+m.at || 0}">${chTime(m.at)}</time><p>${esc(m.text)}</p></div></div>`;
 };
 const chAdd = (list) => {
   const box = $('chatList'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
