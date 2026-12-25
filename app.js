@@ -368,7 +368,6 @@ const applySeason = () => {
   for (const el of document.querySelectorAll('[data-ny]')) { if (el.dataset.xm == null) el.dataset.xm = el.textContent; el.textContent = s === 'ny' ? el.dataset.ny : el.dataset.xm; }
   const pal = GIFT_COL[s]; for (const k of Object.keys(GIFTS)) { GIFTS[k].col = pal[k]; GIFTS[k].btn = pal.btn[k]; }
   renderLights(); $('heroGift').innerHTML = giftSVG('legendario', 190); paintTiles(); makeFlakes();
-  $('nyYearTxt').textContent = String(nyYear(timeOk ? mx() : mxLocal()));
   try { crBgL = null; } catch (e) { /* el Crash todavía no carga */ }
   return true;
 };
