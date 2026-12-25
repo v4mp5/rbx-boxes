@@ -1009,7 +1009,8 @@ let chOpen = false, chLast = 0, chTimer = 0, chBusy = false, chSeen = 0, chLoade
 try { chSeen = Number(localStorage.getItem('rbxBoxes.chatSeen')) || 0; } catch (e) {}
 const chSaveSeen = (n) => { chSeen = Math.max(chSeen, n); try { localStorage.setItem('rbxBoxes.chatSeen', String(chSeen)); } catch (e) {} };
 const chBadge = (latest) => { const n = Math.max(0, latest - chSeen); $('chatDot').hidden = chOpen || n <= 0; $('chatDot').textContent = n > 9 ? '9+' : String(n); };
-const chTime = (t) => new Date(t).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+// Día y hora del mensaje, ej. "25 dic, 5:47 p.m." (con el año solo si no es de este año)
+const chTime = (t) => { const d = new Date(t), o = { day: 'numeric', month: 'short' }; if (d.getFullYear() !== nowSrv().getFullYear()) o.year = 'numeric'; return `${d.toLocaleDateString('es-MX', o).replace('.', '')}, ${d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}`; };
 const chColor = (name) => ['#E63946', '#1F9D5A', '#2F6FD6', '#C9951A'][[...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4];
 const chMsg = (m) => {
   if (m.sys) return `<div class="cm sys"><p>${esc(m.text)}</p></div>`;
