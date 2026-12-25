@@ -57,7 +57,8 @@ const EMPTY = { withdrawn: 0, coins: 0, rbx: 0, claimed: [], hist: [], opened: 0
 let S = { ...EMPTY }, me = null, loaded = false;
 const GIFT_COL = {
   xmas: { basico: GIFTS.basico.col, epico: GIFTS.epico.col, legendario: GIFTS.legendario.col, btn: { basico: GIFTS.basico.btn, epico: GIFTS.epico.btn, legendario: GIFTS.legendario.btn }, frost: '#F5F9FF' },
-  ny: { basico: ['#7C3AED', '#5B21B6', '#8B5CF6', '#E5E7EB', '#F5F5F5', '#B8BCC6'], epico: ['#DB2777', '#9D174D', '#EC4899', '#FFC93C', '#FFD86B', '#C9951A'], legendario: ['#FFC93C', '#C9951A', '#FFD86B', '#7C3AED', '#8B5CF6', '#5B21B6'], btn: { basico: ['#7C3AED', '#4C1D95', '#fff'], epico: ['#DB2777', '#9D174D', '#fff'], legendario: ['var(--gold)', 'var(--goldD)', '#0E1A33'] }, frost: '#FFF3C4' }
+  // básico marfil con listón negro · épico negro con listón dorado · legendario dorado con listón marfil
+  ny: { basico: ['#F4ECD8', '#CFC3A3', '#FFFDF6', '#2B261C', '#3A3427', '#F2C14E'], epico: ['#4A4233', '#2B261C', '#5E543F', '#F2C14E', '#FFDC82', '#A67A1E'], legendario: ['#F2C14E', '#A67A1E', '#FFDC82', '#FBF7EC', '#FFFFFF', '#CFC3A3'], btn: { basico: ['#FBF7EC', '#B8AC8E', '#17130A'], epico: ['#3A3427', '#A67A1E', '#FFDC82'], legendario: ['var(--gold)', 'var(--goldD)', '#17130A'] }, frost: 'none' }
 };
 const applyGifts = (g) => { for (const k of Object.keys(GIFTS)) if (g && g[k] && Array.isArray(g[k].items) && g[k].items.length === 4) { GIFTS[k].price = g[k].price; GIFTS[k].items = g[k].items; } };
 const okHit = (h) => h && isGift(h.k) && [0, 1, 2, 3].includes(h.t);
@@ -109,7 +110,7 @@ const jingle = (tier) => {
 };
 
 /* ---------- cabecera y foquitos ---------- */
-const renderLights = () => { const cols = NY() ? ['#FFC93C', '#A78BFA', '#F472B6', '#F5F9FF'] : ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF']; $('lights').innerHTML = Array.from({ length: 30 }, (_, i) => `<span class="bl"><i></i><b style="--c:${cols[i % 4]};animation-delay:${(i % 4) * 0.4}s"></b></span>`).join(''); };
+const renderLights = () => { const cols = NY() ? ['#F2C14E', '#FBF7EC', '#FFDC82', '#D9A531'] : ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF']; $('lights').innerHTML = Array.from({ length: 30 }, (_, i) => `<span class="bl"><i></i><b style="--c:${cols[i % 4]};animation-delay:${(i % 4) * 0.4}s"></b></span>`).join(''); };
 $('rbxIcon').innerHTML = gem('#3DCB7A', 24);
 $('heroGift').innerHTML = giftSVG('legendario', 190);
 const countdown = () => {
@@ -320,7 +321,7 @@ const drawConfetti = () => {
   if (parts.length) requestAnimationFrame(drawConfetti); else cx.clearRect(0, 0, innerWidth, innerHeight);
 };
 const sv = $('snow'), sx = sv.getContext('2d'); let flakes = [], snowBoost = 0;
-const NY_PAL = ['#FFC93C', '#A78BFA', '#F472B6', '#F5F9FF', '#7DD3FC'];
+const NY_PAL = ['#F2C14E', '#FFDC82', '#FBF7EC', '#D9A531', '#FFFFFF'];
 const makeFlakes = () => { const n = Math.round(innerWidth * innerHeight / (NY() ? 14000 : 9000)); flakes = Array.from({ length: n }, () => ({ x: rand() * innerWidth, y: rand() * innerHeight, r: 1 + rand() * 3, s: 0.4 + rand() * 1.1, w: rand() * 6, c: NY_PAL[Math.floor(rand() * NY_PAL.length)], a: rand() * 6, va: (rand() - 0.5) * 0.08 })); };
 // Fuegos artificiales de Año Nuevo: una explosión cada pocos segundos en la parte de arriba
 let fws = [], fwNext = 0;
@@ -506,7 +507,7 @@ const mMult = (m, k) => { let p = 1; for (let i = 0; i < k; i++) p = p * (25 - i
 const mxf = (v) => `x${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}`;
 const TILE_COLS = {
   xmas: [['#E63946', '#A8202C', '#FFC93C'], ['#1F9D5A', '#146B3D', '#FFD86B'], ['#2F6FD6', '#1D4C9C', '#F5F9FF'], ['#C9951A', '#8E6A10', '#E63946']],
-  ny: [['#7C3AED', '#4C1D95', '#FFC93C'], ['#DB2777', '#9D174D', '#FFD86B'], ['#2563EB', '#1E3A8A', '#F5F9FF'], ['#C9951A', '#8E6A10', '#7C3AED']]
+  ny: [['#F2C14E', '#A67A1E', '#FBF7EC'], ['#332D21', '#0A0805', '#F2C14E'], ['#F4ECD8', '#B8AC8E', '#2B261C'], ['#B98A2C', '#6E4F12', '#17130A']]
 };
 const TILE_ORDER = [0, 1, 2, 3, 1, 2, 0, 3, 2, 0, 3, 1, 2, 0, 1, 3, 1, 3, 0, 2, 0, 2, 1, 3, 0];
 const tileCol = (i) => (TILE_COLS[SEASON] || TILE_COLS.xmas)[TILE_ORDER[i]];
@@ -637,21 +638,22 @@ const crSize = () => {
 const drawBg = () => {
   const L = document.createElement('canvas'); L.width = crCv.width; L.height = crCv.height;
   const c = L.getContext('2d'); c.scale(crDpr, crDpr);
-  const sky = c.createLinearGradient(0, 0, 0, crH); if (NY()) { sky.addColorStop(0, '#07040F'); sky.addColorStop(0.7, '#1F1040'); sky.addColorStop(1, '#3A1D6E'); } else { sky.addColorStop(0, '#0A1430'); sky.addColorStop(0.7, '#17306A'); sky.addColorStop(1, '#22437F'); }
+  const sky = c.createLinearGradient(0, 0, 0, crH); if (NY()) { sky.addColorStop(0, '#080705'); sky.addColorStop(0.7, '#1E190F'); sky.addColorStop(1, '#4A3A18'); } else { sky.addColorStop(0, '#0A1430'); sky.addColorStop(0.7, '#17306A'); sky.addColorStop(1, '#22437F'); }
   c.fillStyle = sky; c.fillRect(0, 0, crW, crH);
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   c.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { c.globalAlpha = 0.3 + rnd() * 0.7; c.beginPath(); c.arc(rnd() * crW, rnd() * crH * 0.7, rnd() * 1.4 + 0.3, 0, 7); c.fill(); }
   c.globalAlpha = 1;
-  const mx = crW - 70, my = 58; const halo = c.createRadialGradient(mx, my, 10, mx, my, 90); halo.addColorStop(0, 'rgba(255,246,216,.35)'); halo.addColorStop(1, 'rgba(255,246,216,0)');
-  c.fillStyle = halo; c.fillRect(mx - 90, my - 90, 180, 180); c.fillStyle = '#FFF6D8'; c.beginPath(); c.arc(mx, my, 26, 0, 7); c.fill();
-  c.fillStyle = 'rgba(201,180,120,.35)'; for (const [a, b, r] of [[-8, -6, 5], [7, 5, 4], [-3, 10, 3]]) { c.beginPath(); c.arc(mx + a, my + b, r, 0, 7); c.fill(); }
+  // en pantallas chicas la luna es más pequeña y va en la esquina, para no tapar el multiplicador
+  const mk = crW < 500 ? 0.6 : 1, mx = crW - 70 * mk, my = 58 * mk; const halo = c.createRadialGradient(mx, my, 10 * mk, mx, my, 90 * mk); halo.addColorStop(0, 'rgba(255,246,216,.35)'); halo.addColorStop(1, 'rgba(255,246,216,0)');
+  c.fillStyle = halo; c.fillRect(mx - 90 * mk, my - 90 * mk, 180 * mk, 180 * mk); c.fillStyle = '#FFF6D8'; c.beginPath(); c.arc(mx, my, 26 * mk, 0, 7); c.fill();
+  c.fillStyle = 'rgba(201,180,120,.35)'; for (const [a, b, r] of [[-8, -6, 5], [7, 5, 4], [-3, 10, 3]]) { c.beginPath(); c.arc(mx + a * mk, my + b * mk, r * mk, 0, 7); c.fill(); }
   const hill = (y0, amp, col, n) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, crH); for (let x = 0; x <= crW + 20; x += 20) c.lineTo(x, y0 - Math.sin(x / crW * Math.PI * n + n) * amp - Math.sin(x / 57) * 4); c.lineTo(crW, crH); c.fill(); };
   if (NY()) { // ciudad de noche con ventanas encendidas
     let x = 0;
     while (x < crW) {
       const bw = 34 + rnd() * 50, bh = 30 + rnd() * Math.min(110, crH * 0.32), y = crH - bh;
-      c.fillStyle = '#1A1033'; c.fillRect(x, y, bw, bh);
-      for (let wy = y + 8; wy < crH - 8; wy += 13) for (let wx = x + 6; wx < x + bw - 8; wx += 11) if (rnd() < 0.4) { c.fillStyle = rnd() < 0.6 ? 'rgba(255,216,107,.85)' : 'rgba(196,181,253,.7)'; c.fillRect(wx, wy, 5, 7); }
+      c.fillStyle = '#17130C'; c.fillRect(x, y, bw, bh);
+      for (let wy = y + 8; wy < crH - 8; wy += 13) for (let wx = x + 6; wx < x + bw - 8; wx += 11) if (rnd() < 0.4) { c.fillStyle = rnd() < 0.6 ? 'rgba(255,216,107,.85)' : 'rgba(251,247,236,.6)'; c.fillRect(wx, wy, 5, 7); }
       x += bw + rnd() * 5;
     }
     crBgL = L; return;
@@ -668,10 +670,10 @@ const rocket = (c, now) => {
   const fl = 10 + Math.sin(now / 40) * 4;
   c.fillStyle = '#FFC93C'; c.beginPath(); c.moveTo(-30, -6); c.lineTo(-30 - fl - 10, 0); c.lineTo(-30, 6); c.fill();
   c.fillStyle = '#FF7A3D'; c.beginPath(); c.moveTo(-30, -3.5); c.lineTo(-30 - fl, 0); c.lineTo(-30, 3.5); c.fill();
-  c.fillStyle = '#5B21B6'; c.beginPath(); c.moveTo(-22, -9); c.lineTo(-34, -20); c.lineTo(-30, -9); c.fill(); c.beginPath(); c.moveTo(-22, 9); c.lineTo(-34, 20); c.lineTo(-30, 9); c.fill();
-  c.fillStyle = '#7C3AED'; c.beginPath(); c.moveTo(-30, -10); c.lineTo(14, -10); c.quadraticCurveTo(36, -8, 42, 0); c.quadraticCurveTo(36, 8, 14, 10); c.lineTo(-30, 10); c.closePath(); c.fill();
-  c.fillStyle = '#FFC93C'; c.fillRect(-18, -10, 5, 20); c.fillRect(-4, -10, 5, 20);
-  c.fillStyle = '#F3E8FF'; c.beginPath(); c.arc(18, 0, 5, 0, 7); c.fill(); c.fillStyle = '#7DD3FC'; c.beginPath(); c.arc(18, 0, 3, 0, 7); c.fill();
+  c.fillStyle = '#F2C14E'; c.beginPath(); c.moveTo(-22, -9); c.lineTo(-34, -20); c.lineTo(-30, -9); c.fill(); c.beginPath(); c.moveTo(-22, 9); c.lineTo(-34, 20); c.lineTo(-30, 9); c.fill();
+  c.fillStyle = '#FBF7EC'; c.beginPath(); c.moveTo(-30, -10); c.lineTo(14, -10); c.quadraticCurveTo(36, -8, 42, 0); c.quadraticCurveTo(36, 8, 14, 10); c.lineTo(-30, 10); c.closePath(); c.fill();
+  c.fillStyle = '#F2C14E'; c.fillRect(-18, -10, 5, 20); c.fillRect(-4, -10, 5, 20);
+  c.fillStyle = '#F2C14E'; c.beginPath(); c.arc(18, 0, 5, 0, 7); c.fill(); c.fillStyle = '#17130A'; c.beginPath(); c.arc(18, 0, 3, 0, 7); c.fill();
 };
 const sleigh = (c) => {
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -706,7 +708,7 @@ const crDraw = (ts) => {
   // marcas del eje
   c.font = '600 12px Fredoka, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'middle';
   const step = M <= 2 ? 0.25 : M <= 4 ? 0.5 : M <= 12 ? 2 : M <= 30 ? 5 : 20;
-  for (let v = 1; v <= M + 1e-9; v += step) { const y = Y(v); c.fillStyle = 'rgba(169,189,224,.7)'; c.fillText(`${+v.toFixed(2)}x`, pl - 8, y); c.fillStyle = 'rgba(169,189,224,.12)'; c.fillRect(pl, y, crW - pl - pr, 1); }
+  for (let v = 1; v <= M + 1e-9; v += step) { const y = Y(v); c.fillStyle = NY() ? 'rgba(221,211,188,.7)' : 'rgba(169,189,224,.7)'; c.fillText(`${+v.toFixed(2)}x`, pl - 8, y); c.fillStyle = 'rgba(169,189,224,.12)'; c.fillRect(pl, y, crW - pl - pr, 1); }
   let tipX = X(0), tipY = Y(1), ang = 0;
   if (ph === 'fly' || ph === 'crashed') {
     const pts = []; const N = 70; for (let i = 0; i <= N; i++) { const tt = t * i / N; pts.push([X(tt), Y(Math.min(Math.exp(CRC.k * tt), m))]); }
@@ -714,11 +716,11 @@ const crDraw = (ts) => {
     c.beginPath(); c.moveTo(pts[0][0], base); for (const [x, y] of pts) c.lineTo(x, y); c.lineTo(pts[N][0], base); c.closePath(); c.fillStyle = grad; c.fill();
     c.beginPath(); for (const [x, y] of pts) c.lineTo(x, y);
     c.lineWidth = 7; c.strokeStyle = '#fff'; c.shadowColor = ph === 'crashed' ? 'rgba(230,57,70,.8)' : 'rgba(255,201,60,.8)'; c.shadowBlur = 14; c.stroke(); c.shadowBlur = 0;
-    c.setLineDash([10, 10]); c.lineDashOffset = -now / 25; c.strokeStyle = ph === 'crashed' ? '#8E2A33' : NY() ? '#7C3AED' : '#E63946'; c.stroke(); c.setLineDash([]);
+    c.setLineDash([10, 10]); c.lineDashOffset = -now / 25; c.strokeStyle = ph === 'crashed' ? '#8E2A33' : NY() ? '#D9A531' : '#E63946'; c.stroke(); c.setLineDash([]);
     [tipX, tipY] = pts[N]; const [ax, ay] = pts[N - 2]; ang = Math.atan2(tipY - ay, tipX - ax);
   }
   // chispas detrás del trineo
-  if (ph === 'fly' && !reduce && Math.random() < 0.9) crSparks.push({ x: tipX - 20, y: tipY + 4, vx: -40 - Math.random() * 60, vy: (Math.random() - 0.3) * 40, life: 1, col: ['#FFC93C', '#fff', '#7FD3FF'][Math.floor(Math.random() * 3)] });
+  if (ph === 'fly' && !reduce && Math.random() < 0.9) crSparks.push({ x: tipX - 20, y: tipY + 4, vx: -40 - Math.random() * 60, vy: (Math.random() - 0.3) * 40, life: 1, col: ['#FFC93C', '#fff', NY() ? '#D9A531' : '#7FD3FF'][Math.floor(Math.random() * 3)] });
   crSparks = crSparks.filter((p) => (p.life -= dt * 1.6) > 0);
   for (const p of crSparks) { p.x += p.vx * dt; p.y += p.vy * dt; c.globalAlpha = p.life; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, 2.4 * p.life + 0.6, 0, 7); c.fill(); }
   c.globalAlpha = 1;
@@ -877,7 +879,7 @@ const chMsg = (m) => {
 const chAdd = (list) => {
   const box = $('chatList'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const fresh = (list || []).filter((m) => m.id > chLast);
-  if (!chLoaded && !fresh.length) box.innerHTML = '<div class="cm sys" id="chWelcome"><p>¡Bienvenido! Sé el primero en escribir 🎄</p></div>';
+  if (!chLoaded && !fresh.length) box.innerHTML = '<div class="cm sys" id="chWelcome"><p>¡Bienvenido! Sé el primero en escribir ' + (NY() ? '🎆' : '🎄') + '</p></div>';
   if (fresh.length) { if (!chLoaded) box.innerHTML = ''; $('chWelcome')?.remove(); box.insertAdjacentHTML('beforeend', fresh.map(chMsg).join('')); chLast = fresh[fresh.length - 1].id; }
   chLoaded = true;
   while (box.children.length > 120) box.firstElementChild.remove();
