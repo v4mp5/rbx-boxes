@@ -21,6 +21,20 @@ const mx = () => {
   return { y: g('year'), m: g('month'), d: g('day') };
 };
 const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) / 5) * 5);
+/* ---------- Temporadas: la página cambia sola según la fecha de México ----------
+   Navidad hasta el 25 de dic · Año Nuevo del 26 de dic al 6 de ene.
+   Para ver un tema antes de tiempo: ?tema=anonuevo o ?tema=navidad (solo cambia el diseño). */
+const TEMA = new URLSearchParams(location.search).get('tema');
+const mxLocal = () => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()); const g = (t) => +p.find((x) => x.type === t).value; return { y: g('year'), m: g('month'), d: g('day') }; };
+const seasonOf = (t) => ((t.m === 12 && t.d >= 26) || (t.m === 1 && t.d <= 6) ? 'ny' : 'xmas');
+const season = () => (TEMA === 'anonuevo' ? 'ny' : TEMA === 'navidad' ? 'xmas' : seasonOf(timeOk ? mx() : mxLocal()));
+let SEASON = '';
+const NY = () => SEASON === 'ny';
+// Calendario de Año Nuevo: 7 puertas del 26 de dic al 1 de ene (igual que en el servidor)
+const NY_REWARDS = [10, 15, 15, 20, 25, 30, 150];
+const NY_DAYS = ['26 dic', '27 dic', '28 dic', '29 dic', '30 dic', '31 dic', '1 ene'];
+const nyDoor = (t) => (t.m === 12 && t.d >= 26 ? t.d - 25 : t.m === 1 && t.d === 1 ? 7 : 0);
+const nyYear = (t) => (t.m === 12 ? t.y + 1 : t.y);
 const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -31,6 +45,10 @@ const savePrefs = () => { try { localStorage.setItem('rbxBoxes.prefs', JSON.stri
 let WMIN = 10, FMIN = 12, FFEE = 0.15, wFast = false;
 const EMPTY = { withdrawn: 0, coins: 0, rbx: 0, claimed: [], hist: [], opened: 0, spent: 0, won: 0, best: null, invites: 0 };
 let S = { ...EMPTY }, me = null, loaded = false;
+const GIFT_COL = {
+  xmas: { basico: GIFTS.basico.col, epico: GIFTS.epico.col, legendario: GIFTS.legendario.col, btn: { basico: GIFTS.basico.btn, epico: GIFTS.epico.btn, legendario: GIFTS.legendario.btn }, frost: '#F5F9FF' },
+  ny: { basico: ['#7C3AED', '#5B21B6', '#8B5CF6', '#E5E7EB', '#F5F5F5', '#B8BCC6'], epico: ['#DB2777', '#9D174D', '#EC4899', '#FFC93C', '#FFD86B', '#C9951A'], legendario: ['#FFC93C', '#C9951A', '#FFD86B', '#7C3AED', '#8B5CF6', '#5B21B6'], btn: { basico: ['#7C3AED', '#4C1D95', '#fff'], epico: ['#DB2777', '#9D174D', '#fff'], legendario: ['var(--gold)', 'var(--goldD)', '#0E1A33'] }, frost: '#FFF3C4' }
+};
 const applyGifts = (g) => { for (const k of Object.keys(GIFTS)) if (g && g[k] && Array.isArray(g[k].items) && g[k].items.length === 4) { GIFTS[k].price = g[k].price; GIFTS[k].items = g[k].items; } };
 const okHit = (h) => h && isGift(h.k) && [0, 1, 2, 3].includes(h.t);
 const applyState = (j) => {
@@ -59,7 +77,7 @@ let toastT;
 const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); };
 const login = () => { location.href = '/api/auth/login'; };
 
-const giftSVG = (k, size, cls = '') => { const [b, band, lid, rib, bow, knot] = GIFTS[k].col; return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><g class="box"><rect x="16" y="52" width="88" height="60" rx="10" fill="${b}"/><rect x="16" y="52" width="88" height="10" fill="${band}"/><rect x="52" y="52" width="16" height="60" fill="${rib}"/><g class="lid"><rect x="10" y="38" width="100" height="20" rx="8" fill="${lid}"/><path d="M10 46c0-6 3-8 8-8h84c5 0 8 2 8 8-6 4-12-2-18 2s-12-3-20 1-14-3-22 1-14-3-20 0-12-3-20-4z" fill="#F5F9FF"/><rect x="52" y="38" width="16" height="20" fill="${rib}"/><path d="M60 38C50 20 28 18 32 32c2 7 16 7 28 6zM60 38c10-18 32-20 28-6-2 7-16 7-28 6z" fill="${bow}"/><circle cx="60" cy="37" r="7" fill="${knot}"/></g></g></svg>`; };
+const giftSVG = (k, size, cls = '') => { const [b, band, lid, rib, bow, knot] = GIFTS[k].col; return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><g class="box"><rect x="16" y="52" width="88" height="60" rx="10" fill="${b}"/><rect x="16" y="52" width="88" height="10" fill="${band}"/><rect x="52" y="52" width="16" height="60" fill="${rib}"/><g class="lid"><rect x="10" y="38" width="100" height="20" rx="8" fill="${lid}"/><path d="M10 46c0-6 3-8 8-8h84c5 0 8 2 8 8-6 4-12-2-18 2s-12-3-20 1-14-3-22 1-14-3-20 0-12-3-20-4z" fill="${(GIFT_COL[SEASON] || GIFT_COL.xmas).frost}"/><rect x="52" y="38" width="16" height="20" fill="${rib}"/><path d="M60 38C50 20 28 18 32 32c2 7 16 7 28 6zM60 38c10-18 32-20 28-6-2 7-16 7-28 6z" fill="${bow}"/><circle cx="60" cy="37" r="7" fill="${knot}"/></g></g></svg>`; };
 const gem = (c, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 6-8 14L4 8z" fill="${c}"/><path d="M4 8h16l-8 14z" fill="rgba(0,0,0,.22)"/><path d="M8 8l4-6 4 6z" fill="rgba(255,255,255,.5)"/></svg>`;
 const capSVG = '<svg class="cap" aria-hidden="true" viewBox="0 0 300 20" preserveAspectRatio="none"><path d="M0 4h300v4c-14 10-26-2-40 6s-24-4-40 2-24-6-40 3-26-6-40 1-24-6-40 4-26-4-40 0-20-6-30-2z" fill="#F5F9FF"/></svg>';
 
@@ -81,13 +99,17 @@ const jingle = (tier) => {
 };
 
 /* ---------- cabecera y foquitos ---------- */
-const cols = ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF'];
-$('lights').innerHTML = Array.from({ length: 30 }, (_, i) => `<span class="bl"><i></i><b style="--c:${cols[i % 4]};animation-delay:${(i % 4) * 0.4}s"></b></span>`).join('');
+const renderLights = () => { const cols = NY() ? ['#FFC93C', '#A78BFA', '#F472B6', '#F5F9FF'] : ['#E63946', '#FFC93C', '#3DCB7A', '#7FD3FF']; $('lights').innerHTML = Array.from({ length: 30 }, (_, i) => `<span class="bl"><i></i><b style="--c:${cols[i % 4]};animation-delay:${(i % 4) * 0.4}s"></b></span>`).join(''); };
 $('rbxIcon').innerHTML = gem('#3DCB7A', 24);
 $('heroGift').innerHTML = giftSVG('legendario', 190);
 const countdown = () => {
   if (!timeOk) { $('countdown').textContent = 'Verificando fecha…'; return; }
   const { y, m, d: dd } = mx(), t0 = Date.UTC(y, m - 1, dd);
+  if (NY()) {
+    const ny = Date.UTC(m === 12 ? y + 1 : y, 0, 1), d = Math.round((ny - t0) / 864e5);
+    $('countdown').textContent = d > 0 ? `Faltan ${d} día${d === 1 ? '' : 's'} para ${m === 12 ? y + 1 : y}` : `¡Feliz ${m === 12 ? y + 1 : y}!`;
+    return;
+  }
   let x = Date.UTC(y, 11, 25); if (t0 > x) x = Date.UTC(y + 1, 11, 25);
   const d = Math.round((x - t0) / 864e5);
   $('countdown').textContent = d === 0 ? '¡Feliz Navidad!' : `Faltan ${d} día${d === 1 ? '' : 's'} para Navidad`;
@@ -108,8 +130,21 @@ const renderBal = () => { $('coins').textContent = fmt(S.coins); $('rbx').textCo
 /* ---------- calendario de adviento ---------- */
 /* Regla: solo la puerta del día. Excepción única: del 1 al 6 de diciembre de 2026 (antes de este cambio) se pueden reclamar después. */
 const canClaim = (d, td, y) => td > 0 && (d === td || (y === 2026 && d <= 6 && d <= td));
-const todayDec = () => { if (!timeOk) return 0; const t = mx(); return t.m === 12 ? Math.min(t.d, 25) : 0; };
+const todayDec = () => { if (!timeOk) return 0; const t = mx(); return t.m === 12 && t.d <= 25 ? t.d : 0; };
+const renderNyDoors = () => {
+  const t = timeOk ? mx() : null, td = t ? nyDoor(t) : 0, yr = t ? nyYear(t) : 0;
+  const after = t && ((t.m === 1 && t.d > 1) || (t.m > 1 && t.m < 12));
+  $('advNote').textContent = !timeOk ? 'Verificando la fecha… si no carga, revisa tu conexión' : td ? 'Cada puerta solo se abre en su día: si no la abres, se pierde' : after ? `¡Feliz ${yr}! El calendario de Año Nuevo ya terminó` : 'Se abre del 26 de diciembre al 1 de enero';
+  $('doors').innerHTML = NY_DAYS.map((lbl, i) => {
+    const d = i + 1, r = NY_REWARDS[i], key = `ny${yr}-${d}`, big = d === 7 ? ' xmas' : '';
+    if (S.claimed.includes(key)) return `<button class="door done${big}" disabled aria-label="${lbl}, ya abierta: ${r} monedas"><small>${lbl}</small><span class="num" style="font-size:17px">+${r}</span></button>`;
+    if (td && d < td || after) return `<button class="door miss${big}" disabled aria-label="${lbl}, perdida"><small>${lbl}</small><span style="font-size:13px;font-weight:600">Perdida</span></button>`;
+    if (d === td) return `<button class="door open${big}" data-d="${d}" aria-label="Abrir ${lbl}: ${r} monedas"><span class="num" style="font-size:18px">${lbl}</span><small style="font-weight:700">+${r}</small></button>`;
+    return `<button class="door lock${big}" disabled aria-label="${lbl}, bloqueada: ${r} monedas"><span class="num" style="font-size:18px">${d === 7 ? '1 ene ★' : lbl}</span><small>${r} monedas</small></button>`;
+  }).join('');
+};
 const renderDoors = () => {
+  if (NY()) return renderNyDoors();
   const td = todayDec(), year = timeOk ? mx().y : 0;
   $('advNote').textContent = !timeOk ? 'Verificando la fecha… si no carga, revisa tu conexión' : td ? 'Desde el día 7, cada puerta solo se abre en su día: si no la abres, se pierde' : 'El calendario se abre del 1 al 25 de diciembre';
   $('doors').innerHTML = Array.from({ length: 25 }, (_, i) => {
@@ -124,10 +159,10 @@ let claiming = false;
 $('doors').addEventListener('click', async (e) => {
   const b = e.target.closest('.door.open'); if (!b || claiming) return;
   if (!me) return login();
-  const d = +b.dataset.d;
-  if (!timeOk || !canClaim(d, todayDec(), mx().y)) { renderDoors(); return; }
+  const d = +b.dataset.d, ny = NY();
+  if (!timeOk || (ny ? d !== nyDoor(mx()) : !canClaim(d, todayDec(), mx().y))) { renderDoors(); return; }
   claiming = true; b.disabled = true;
-  const before = S.coins, { ok, j } = await api('/api/claim', { day: d });
+  const before = S.coins, { ok, j } = await api('/api/claim', ny ? { cal: 'ny', day: d } : { day: d });
   claiming = false;
   if (!ok) { toast(j.error || 'No se pudo abrir la puerta'); if (j.user) applyState(j); renderAll(); return; }
   applyState(j);
@@ -275,15 +310,34 @@ const drawConfetti = () => {
   if (parts.length) requestAnimationFrame(drawConfetti); else cx.clearRect(0, 0, innerWidth, innerHeight);
 };
 const sv = $('snow'), sx = sv.getContext('2d'); let flakes = [], snowBoost = 0;
-const makeFlakes = () => { const n = Math.round(innerWidth * innerHeight / 9000); flakes = Array.from({ length: n }, () => ({ x: rand() * innerWidth, y: rand() * innerHeight, r: 1 + rand() * 3, s: 0.4 + rand() * 1.1, w: rand() * 6 })); };
+const NY_PAL = ['#FFC93C', '#A78BFA', '#F472B6', '#F5F9FF', '#7DD3FC'];
+const makeFlakes = () => { const n = Math.round(innerWidth * innerHeight / (NY() ? 14000 : 9000)); flakes = Array.from({ length: n }, () => ({ x: rand() * innerWidth, y: rand() * innerHeight, r: 1 + rand() * 3, s: 0.4 + rand() * 1.1, w: rand() * 6, c: NY_PAL[Math.floor(rand() * NY_PAL.length)], a: rand() * 6, va: (rand() - 0.5) * 0.08 })); };
+// Fuegos artificiales de Año Nuevo: una explosión cada pocos segundos en la parte de arriba
+let fws = [], fwNext = 0;
+const drawFireworks = () => {
+  const now = performance.now();
+  if (now > fwNext) {
+    fwNext = now + 1600 + rand() * 3000;
+    const x = innerWidth * (0.1 + rand() * 0.8), y = innerHeight * (0.08 + rand() * 0.25), c1 = NY_PAL[Math.floor(rand() * NY_PAL.length)], c2 = NY_PAL[Math.floor(rand() * NY_PAL.length)], n = 44;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, v = 1.6 + rand() * 1.6; fws.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c: i % 3 ? c1 : c2 }); }
+  }
+  fws = fws.filter((p) => (p.life -= 0.011) > 0);
+  for (const p of fws) { p.vy += 0.025; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; sx.globalAlpha = p.life * 0.9; sx.fillStyle = p.c; sx.beginPath(); sx.arc(p.x, p.y, 1.2 + p.life * 1.6, 0, 7); sx.fill(); }
+};
 const drawSnow = () => {
   sx.clearRect(0, 0, innerWidth, innerHeight);
   const boost = 1 + snowBoost * 3; snowBoost = Math.max(0, snowBoost - 0.004);
   for (const f of flakes) {
     if (!reduce) { f.y += f.s * boost; f.w += 0.01; f.x += Math.sin(f.w) * 0.4; if (f.y > innerHeight + 5) { f.y = -5; f.x = rand() * innerWidth; } }
+    if (NY()) { // confeti que cae girando
+      f.a += f.va * boost; sx.globalAlpha = 0.75; sx.fillStyle = f.c;
+      sx.save(); sx.translate(f.x, f.y); sx.rotate(f.a); sx.fillRect(-f.r, -f.r * 0.45, f.r * 2, f.r * 0.9); sx.restore();
+      continue;
+    }
     sx.globalAlpha = 0.55 + f.r / 8; sx.fillStyle = snowBoost > 0.2 && f.r > 2.5 ? '#FFE08A' : '#fff';
     sx.beginPath(); sx.arc(f.x, f.y, f.r, 0, 7); sx.fill();
   }
+  if (NY() && !reduce) drawFireworks();
   if (!reduce) requestAnimationFrame(drawSnow);
 };
 const onResize = () => { sizeCanvas(sv); sizeCanvas(cv); makeFlakes(); if (reduce) drawSnow(); };
@@ -296,7 +350,18 @@ const route = () => {
   else { if (busy) return; cur = null; $('openView').classList.remove('on'); $('home').style.display = ''; if (k) { const t = $(k); if (t) t.scrollIntoView(); } }
 };
 addEventListener('hashchange', route);
-const renderAll = () => { countdown(); renderUser(); renderBal(); renderDoors(); renderGifts(); renderHist(); if (cur) updateOpenBtn(); };
+const applySeason = () => {
+  const s = season(); if (s === SEASON) return false;
+  SEASON = s;
+  document.body.classList.toggle('t-ny', s === 'ny');
+  for (const el of document.querySelectorAll('[data-ny]')) { if (el.dataset.xm == null) el.dataset.xm = el.textContent; el.textContent = s === 'ny' ? el.dataset.ny : el.dataset.xm; }
+  const pal = GIFT_COL[s]; for (const k of Object.keys(GIFTS)) { GIFTS[k].col = pal[k]; GIFTS[k].btn = pal.btn[k]; }
+  renderLights(); $('heroGift').innerHTML = giftSVG('legendario', 190); paintTiles(); makeFlakes();
+  $('nyYearTxt').textContent = String(nyYear(timeOk ? mx() : mxLocal()));
+  try { crBgL = null; } catch (e) { /* el Crash todavía no carga */ }
+  return true;
+};
+const renderAll = () => { applySeason(); countdown(); renderUser(); renderBal(); renderDoors(); renderGifts(); renderHist(); if (cur) updateOpenBtn(); };
 /* ---------- aviso cuando llegan monedas por invites ---------- */
 const invKey = () => `rbxBoxes.inv.${me.id}`;
 const checkInvites = () => {
@@ -429,10 +494,17 @@ $('menu').addEventListener('click', (e) => {
 let MC = { min: 10, max: 500, edge: 0.16, cap: 5000 }, MG = null, mBusy = false;
 const mMult = (m, k) => { let p = 1; for (let i = 0; i < k; i++) p = p * (25 - i) / (25 - m - i); return (1 - MC.edge) * p; };
 const mxf = (v) => `x${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}`;
-const TILE_COL = [['#E63946', '#A8202C', '#FFC93C'], ['#1F9D5A', '#146B3D', '#FFD86B'], ['#2F6FD6', '#1D4C9C', '#F5F9FF'], ['#C9951A', '#8E6A10', '#E63946']];
+const TILE_COLS = {
+  xmas: [['#E63946', '#A8202C', '#FFC93C'], ['#1F9D5A', '#146B3D', '#FFD86B'], ['#2F6FD6', '#1D4C9C', '#F5F9FF'], ['#C9951A', '#8E6A10', '#E63946']],
+  ny: [['#7C3AED', '#4C1D95', '#FFC93C'], ['#DB2777', '#9D174D', '#FFD86B'], ['#2563EB', '#1E3A8A', '#F5F9FF'], ['#C9951A', '#8E6A10', '#7C3AED']]
+};
+const TILE_ORDER = [0, 1, 2, 3, 1, 2, 0, 3, 2, 0, 3, 1, 2, 0, 1, 3, 1, 3, 0, 2, 0, 2, 1, 3, 0];
+const tileCol = (i) => (TILE_COLS[SEASON] || TILE_COLS.xmas)[TILE_ORDER[i]];
+const paintTiles = () => { document.querySelectorAll('#mGrid .tile').forEach((t, i) => { const [c, d, r] = tileCol(i); t.style.setProperty('--tc', c); t.style.setProperty('--td', d); t.style.setProperty('--rb', r); }); };
+const bombName = () => (NY() ? 'petardo' : 'carbón');
 const coal = `<svg class="ic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="38" r="20" fill="#1B1B22"/><circle cx="25" cy="31" r="6" fill="#3A3A46"/><rect x="27" y="12" width="10" height="9" rx="2" fill="#8E8E9A"/><path d="M37 14c6-6 10-3 12 1" stroke="#C9951A" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="50" cy="15" r="4" fill="#FF7A3D"/><circle cx="50" cy="15" r="2" fill="#FFD86B"/></svg>`;
 const mInit = () => {
-  $('mGrid').innerHTML = Array.from({ length: 25 }, (_, i) => { const [c, d, r] = TILE_COL[[0, 1, 2, 3, 1, 2, 0, 3, 2, 0, 3, 1, 2, 0, 1, 3, 1, 3, 0, 2, 0, 2, 1, 3, 0][i]]; return `<button class="tile" data-t="${i}" style="--tc:${c};--td:${d};--rb:${r}" aria-label="Regalo ${i + 1}"><span class="bow"></span></button>`; }).join('');
+  $('mGrid').innerHTML = Array.from({ length: 25 }, (_, i) => { const [c, d, r] = tileCol(i); return `<button class="tile" data-t="${i}" style="--tc:${c};--td:${d};--rb:${r}" aria-label="Regalo ${i + 1}"><span class="bow"></span></button>`; }).join('');
 };
 const mBetVal = () => Math.max(MC.min, Math.min(MC.max, Math.floor(Number($('mBet').value) || MC.min)));
 const mMinesVal = () => Number($('mMines').value);
@@ -452,7 +524,7 @@ const mRender = () => {
     t.classList.toggle('ghost', ended && !isRev && !(MG.hit === i));
     t.innerHTML = isRev ? gem('#3DCB7A', 40).replace('<svg', '<svg class="ic"') : ended ? (isMine ? coal : gem('#7FD3FF', 40).replace('<svg', '<svg class="ic"')) : '<span class="bow"></span>';
     t.disabled = !on || isRev || mBusy;
-    t.setAttribute('aria-label', isRev ? `Regalo ${i + 1}: gema` : ended ? `Regalo ${i + 1}: ${isMine ? 'carbón' : 'gema'}` : `Regalo ${i + 1}`);
+    t.setAttribute('aria-label', isRev ? `Regalo ${i + 1}: gema` : ended ? `Regalo ${i + 1}: ${isMine ? bombName() : 'gema'}` : `Regalo ${i + 1}`);
   }
   if (on) {
     $('mNowLbl').textContent = k ? `${k} gema${k === 1 ? '' : 's'} · ganancia actual` : 'Elige un regalo';
@@ -499,7 +571,7 @@ const mPick = async (t) => {
   if (!MG || MG.status !== 'on') return;
   const j = await mSend({ action: 'reveal', tile: t });
   if (!j) return;
-  if (j.game.status === 'lost') { $('mRes').style.color = '#FF9AA2'; $('mRes').textContent = '¡Carbón! Perdiste la apuesta'; tone(110, 0.5, 'sawtooth', 0.09); tone(70, 0.6, 'square', 0.05, 0.05); }
+  if (j.game.status === 'lost') { $('mRes').style.color = '#FF9AA2'; $('mRes').textContent = NY() ? '¡Petardo! Perdiste la apuesta' : '¡Carbón! Perdiste la apuesta'; tone(110, 0.5, 'sawtooth', 0.09); tone(70, 0.6, 'square', 0.05, 0.05); }
   else if (j.game.status === 'won') { $('mRes').style.color = '#3DCB7A'; $('mRes').textContent = `¡Cobraste ${fmt(j.game.pay)} monedas!`; [784, 988, 1319].forEach((f, i) => tone(f, 0.35, 'triangle', 0.08, i * 0.08)); burst($('mGrid'), ['#3DCB7A', '#FFC93C', '#fff'], 90); }
   else tone(660 + j.game.k * 40, 0.12, 'sine', 0.07);
 };
@@ -555,7 +627,7 @@ const crSize = () => {
 const drawBg = () => {
   const L = document.createElement('canvas'); L.width = crCv.width; L.height = crCv.height;
   const c = L.getContext('2d'); c.scale(crDpr, crDpr);
-  const sky = c.createLinearGradient(0, 0, 0, crH); sky.addColorStop(0, '#0A1430'); sky.addColorStop(0.7, '#17306A'); sky.addColorStop(1, '#22437F');
+  const sky = c.createLinearGradient(0, 0, 0, crH); if (NY()) { sky.addColorStop(0, '#07040F'); sky.addColorStop(0.7, '#1F1040'); sky.addColorStop(1, '#3A1D6E'); } else { sky.addColorStop(0, '#0A1430'); sky.addColorStop(0.7, '#17306A'); sky.addColorStop(1, '#22437F'); }
   c.fillStyle = sky; c.fillRect(0, 0, crW, crH);
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   c.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { c.globalAlpha = 0.3 + rnd() * 0.7; c.beginPath(); c.arc(rnd() * crW, rnd() * crH * 0.7, rnd() * 1.4 + 0.3, 0, 7); c.fill(); }
@@ -564,12 +636,32 @@ const drawBg = () => {
   c.fillStyle = halo; c.fillRect(mx - 90, my - 90, 180, 180); c.fillStyle = '#FFF6D8'; c.beginPath(); c.arc(mx, my, 26, 0, 7); c.fill();
   c.fillStyle = 'rgba(201,180,120,.35)'; for (const [a, b, r] of [[-8, -6, 5], [7, 5, 4], [-3, 10, 3]]) { c.beginPath(); c.arc(mx + a, my + b, r, 0, 7); c.fill(); }
   const hill = (y0, amp, col, n) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, crH); for (let x = 0; x <= crW + 20; x += 20) c.lineTo(x, y0 - Math.sin(x / crW * Math.PI * n + n) * amp - Math.sin(x / 57) * 4); c.lineTo(crW, crH); c.fill(); };
+  if (NY()) { // ciudad de noche con ventanas encendidas
+    let x = 0;
+    while (x < crW) {
+      const bw = 34 + rnd() * 50, bh = 30 + rnd() * Math.min(110, crH * 0.32), y = crH - bh;
+      c.fillStyle = '#1A1033'; c.fillRect(x, y, bw, bh);
+      for (let wy = y + 8; wy < crH - 8; wy += 13) for (let wx = x + 6; wx < x + bw - 8; wx += 11) if (rnd() < 0.4) { c.fillStyle = rnd() < 0.6 ? 'rgba(255,216,107,.85)' : 'rgba(196,181,253,.7)'; c.fillRect(wx, wy, 5, 7); }
+      x += bw + rnd() * 5;
+    }
+    crBgL = L; return;
+  }
   hill(crH - 52, 16, '#2A4478', 2.2);
   const tree = (x, y, s) => { c.fillStyle = '#0F3D2B'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x, y - s * (1.25 - i * 0.32)); c.lineTo(x - s * (0.34 + i * 0.1), y - s * (0.55 - i * 0.28)); c.lineTo(x + s * (0.34 + i * 0.1), y - s * (0.55 - i * 0.28)); c.fill(); } c.fillStyle = '#EAF4FF'; c.beginPath(); c.moveTo(x, y - s * 1.25); c.lineTo(x - s * 0.12, y - s * 1.06); c.lineTo(x + s * 0.12, y - s * 1.06); c.fill(); };
   for (let i = 0; i < 14; i++) { const x = (i + 0.3 + rnd() * 0.5) * crW / 14; tree(x, crH - 34 - rnd() * 10, 26 + rnd() * 18); }
   hill(crH - 26, 8, '#E8F1FF', 3.1);
   c.fillStyle = 'rgba(169,189,224,.55)'; c.font = '600 12px Fredoka, sans-serif';
   crBgL = L;
+};
+// Cohete de Año Nuevo (apunta a la derecha), con llama
+const rocket = (c, now) => {
+  const fl = 10 + Math.sin(now / 40) * 4;
+  c.fillStyle = '#FFC93C'; c.beginPath(); c.moveTo(-30, -6); c.lineTo(-30 - fl - 10, 0); c.lineTo(-30, 6); c.fill();
+  c.fillStyle = '#FF7A3D'; c.beginPath(); c.moveTo(-30, -3.5); c.lineTo(-30 - fl, 0); c.lineTo(-30, 3.5); c.fill();
+  c.fillStyle = '#5B21B6'; c.beginPath(); c.moveTo(-22, -9); c.lineTo(-34, -20); c.lineTo(-30, -9); c.fill(); c.beginPath(); c.moveTo(-22, 9); c.lineTo(-34, 20); c.lineTo(-30, 9); c.fill();
+  c.fillStyle = '#7C3AED'; c.beginPath(); c.moveTo(-30, -10); c.lineTo(14, -10); c.quadraticCurveTo(36, -8, 42, 0); c.quadraticCurveTo(36, 8, 14, 10); c.lineTo(-30, 10); c.closePath(); c.fill();
+  c.fillStyle = '#FFC93C'; c.fillRect(-18, -10, 5, 20); c.fillRect(-4, -10, 5, 20);
+  c.fillStyle = '#F3E8FF'; c.beginPath(); c.arc(18, 0, 5, 0, 7); c.fill(); c.fillStyle = '#7DD3FC'; c.beginPath(); c.arc(18, 0, 3, 0, 7); c.fill();
 };
 const sleigh = (c) => {
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -612,7 +704,7 @@ const crDraw = (ts) => {
     c.beginPath(); c.moveTo(pts[0][0], base); for (const [x, y] of pts) c.lineTo(x, y); c.lineTo(pts[N][0], base); c.closePath(); c.fillStyle = grad; c.fill();
     c.beginPath(); for (const [x, y] of pts) c.lineTo(x, y);
     c.lineWidth = 7; c.strokeStyle = '#fff'; c.shadowColor = ph === 'crashed' ? 'rgba(230,57,70,.8)' : 'rgba(255,201,60,.8)'; c.shadowBlur = 14; c.stroke(); c.shadowBlur = 0;
-    c.setLineDash([10, 10]); c.lineDashOffset = -now / 25; c.strokeStyle = ph === 'crashed' ? '#8E2A33' : '#E63946'; c.stroke(); c.setLineDash([]);
+    c.setLineDash([10, 10]); c.lineDashOffset = -now / 25; c.strokeStyle = ph === 'crashed' ? '#8E2A33' : NY() ? '#7C3AED' : '#E63946'; c.stroke(); c.setLineDash([]);
     [tipX, tipY] = pts[N]; const [ax, ay] = pts[N - 2]; ang = Math.atan2(tipY - ay, tipX - ax);
   }
   // chispas detrás del trineo
@@ -625,17 +717,22 @@ const crDraw = (ts) => {
     c.rotate(ph === 'fly' ? Math.max(-0.9, Math.min(0, ang)) : 0);
     const s = Math.max(0.7, Math.min(1.05, crW / 760)); c.scale(s, s);
     if (ph === 'bet') c.translate(0, Math.sin(now / 300) * 1.5);
-    sleigh(c); c.restore();
+    if (NY()) rocket(c, now); else sleigh(c);
+    c.restore();
   }
   crBooms = crBooms.filter((p) => (p.life -= dt * 0.7) > 0);
   for (const p of crBooms) { p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; c.globalAlpha = Math.min(1, p.life * 1.5); c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = p.col; if (p.box) { c.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); c.fillStyle = p.rib; c.fillRect(-1.5, -p.s / 2, 3, p.s); c.fillRect(-p.s / 2, -1.5, p.s, 3); } else { c.beginPath(); c.arc(0, 0, p.s / 2, 0, 7); c.fill(); } c.restore(); }
   c.globalAlpha = 1;
   // nieve
-  c.fillStyle = 'rgba(255,255,255,.85)';
+  c.fillStyle = NY() ? 'rgba(255,216,107,.75)' : 'rgba(255,255,255,.85)'; // nieve en Navidad, brillos dorados en Año Nuevo
   for (const f of crFlakes) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.w) * 8 * dt; if (f.y > crH) { f.y = -4; f.x = Math.random() * crW; } c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); }
   crHud(ph, m, tipX, tipY);
 };
 const crBoom = (x, y) => {
+  if (NY()) { // explosión de fuegos artificiales
+    for (let i = 0; i < (reduce ? 16 : 60); i++) { const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 200; crBooms.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: 0, va: 0, s: 3 + Math.random() * 4, col: NY_PAL[i % NY_PAL.length], box: false, life: 1.3 }); }
+    return;
+  }
   const cols = [['#E63946', '#FFC93C'], ['#1F9D5A', '#FFD86B'], ['#2F6FD6', '#fff'], ['#FFC93C', '#E63946']];
   for (let i = 0; i < (reduce ? 10 : 34); i++) { const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 220, box = i % 3 === 0, [col, rib] = cols[i % 4]; crBooms.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, a: 0, va: (Math.random() - 0.5) * 10, s: box ? 9 + Math.random() * 7 : 3 + Math.random() * 4, col: box ? col : '#fff', rib, box, life: 1.4 }); }
 };
@@ -652,11 +749,11 @@ const crHud = (ph, m, tx, ty) => {
   } else if (ph === 'fly') {
     $('crBar').hidden = true;
     big.textContent = crX(m); big.className = `crbig num${me && me.cm ? ' win' : ''}`;
-    sub.textContent = me ? (me.cm ? `Cobraste ${fmt(me.pay)} monedas en ${crX(me.cm)}` : `Ganancia: ${fmt(Math.min(CRC.cap, Math.floor(me.bet * m + 1e-9)))} monedas`) : '¡El trineo va volando!';
+    sub.textContent = me ? (me.cm ? `Cobraste ${fmt(me.pay)} monedas en ${crX(me.cm)}` : `Ganancia: ${fmt(Math.min(CRC.cap, Math.floor(me.bet * m + 1e-9)))} monedas`) : NY() ? '¡El cohete va volando!' : '¡El trineo va volando!';
   } else if (ph === 'crashed') {
     $('crBar').hidden = true;
     big.textContent = crX(r.crash); big.className = 'crbig num boom';
-    sub.textContent = me ? (me.cm ? `¡Bien! Cobraste ${fmt(me.pay)} monedas` : `Se estrelló · perdiste ${fmt(me.bet)}`) : '¡El trineo se estrelló!';
+    sub.textContent = me ? (me.cm ? `¡Bien! Cobraste ${fmt(me.pay)} monedas` : `Se estrelló · perdiste ${fmt(me.bet)}`) : NY() ? '¡El cohete explotó!' : '¡El trineo se estrelló!';
   } else { big.textContent = 'x1.00'; sub.textContent = 'Cargando ronda…'; }
   crButtons(ph, m);
 };
@@ -833,7 +930,7 @@ renderAll(); onResize(); route();
     history.replaceState(null, '', location.pathname + location.hash);
   } }
 refresh().then(() => { chUI(); renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
-setInterval(() => { countdown(); renderDoors(); }, 60000);
+setInterval(() => { if (applySeason()) renderAll(); else { countdown(); renderDoors(); } }, 60000); // a medianoche cambia de temporada sola
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
 let polling = false;
 const poll = async () => {

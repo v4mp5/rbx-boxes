@@ -26,8 +26,15 @@ export const mxToday = () => {
   const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
   const g = (t) => +p.find((x) => x.type === t).value;
   const y = g('year'), m = g('month'), d = g('day');
-  return { y, m, d, dec: m === 12 ? Math.min(d, 25) : 0 };
+  return { y, m, d, dec: m === 12 && d <= 25 ? d : 0 }; // la puerta 25 solo se abre el 25 (antes seguía abierta hasta el 31)
 };
+
+/* ---------- Calendario de Año Nuevo: del 26 de dic al 1 de ene (7 puertas), solo la puerta de hoy ---------- */
+export const NY_REWARDS = [10, 15, 15, 20, 25, 30, 150];
+/** Número de puerta de hoy (1 = 26 de dic … 7 = 1 de ene) o 0 si no hay calendario. */
+export const nyDoor = (t) => (t.m === 12 && t.d >= 26 ? t.d - 25 : t.m === 1 && t.d === 1 ? 7 : 0);
+/** Año que empieza (2027 para el calendario del 26 dic 2026 al 1 ene 2027). */
+export const nyYear = (t) => (t.m === 12 ? t.y + 1 : t.y);
 
 /** Elige un premio con números aleatorios criptográficos (en centésimas de %). */
 export const pickTier = (gift) => {
