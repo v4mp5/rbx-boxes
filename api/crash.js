@@ -1,6 +1,5 @@
 import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent, chatSystem } from './_lib.js';
 import { sha, newSeed, crashFrom, loadFair, betKey } from './_fair.js';
-import { STAT_LUA, dayKey, statLost } from './_stats.js';
 
 // Crash navideño: una sola ronda para todos. El trineo despega y el multiplicador sube hasta que se estrella.
 // Punto de choque = 0.84 / U (U al azar entre 0 y 1), con tope de x100 → ventaja de la casa del 16 % en cualquier momento de cobro.
@@ -47,8 +46,8 @@ return {c[1], c[2], c[3] or '', c[4] or '', c[5], redis.call('LRANGE', KEYS[3], 
 // Guarda el choque ya calculado (siempre da lo mismo, así que no importa quién llegue primero). KEYS: actual · ARGV: ronda, choque, fin
 const FIX = `if redis.call('HGET', KEYS[1], 'id') == ARGV[1] and redis.call('HEXISTS', KEYS[1], 'end') == 0 then redis.call('HSET', KEYS[1], 'crash', ARGV[2], 'end', ARGV[3]) end
 return 1`;
-// KEYS: usuario, apuestas, actual · ARGV: uid, apuesta, cobro automático, ahora, nombre, ronda, foto, clave del jugador, día
-const BET = STAT_LUA + `local c = redis.call('HMGET', KEYS[3], 'id', 'start', 'closed')
+// KEYS: usuario, apuestas, actual · ARGV: uid, apuesta, cobro automático, ahora, nombre, ronda, foto, clave del jugador
+const BET = `local c = redis.call('HMGET', KEYS[3], 'id', 'start', 'closed')
 if c[1] ~= ARGV[6] or c[3] or tonumber(ARGV[4]) >= tonumber(c[2]) then return -3 end
 if redis.call('HEXISTS', KEYS[2], ARGV[1]) == 1 then return -2 end
 local bet = tonumber(ARGV[2])
@@ -56,15 +55,14 @@ if tonumber(redis.call('HGET', KEYS[1], 'coins') or '0') < bet then return -1 en
 redis.call('HINCRBY', KEYS[1], 'coins', -bet)
 redis.call('HINCRBY', KEYS[1], 'cbet', bet)
 redis.call('HINCRBY', KEYS[1], 'cgames', 1)
-stIn(ARGV[1], ARGV[9], 'c', bet)
 redis.call('HSET', KEYS[2], ARGV[1], ARGV[2] .. '|' .. ARGV[3] .. '|0|0|' .. ARGV[7] .. '|' .. ARGV[5])
 redis.call('EXPIRE', KEYS[2], 86400)
 redis.call('HINCRBY', KEYS[3], 'n', 1)
 local ck = 'rbx:crash:cs:' .. ARGV[6]
 if redis.call('LLEN', ck) < 3 then redis.call('RPUSH', ck, ARGV[8]) redis.call('EXPIRE', ck, 86400) end
 return 1`;
-// Cobra una apuesta una sola vez (si ya se cobró, no hace nada). KEYS: usuario, apuestas · ARGV: uid, multiplicador, tope, día, hora
-const CASH = STAT_LUA + `local v = redis.call('HGET', KEYS[2], ARGV[1])
+// Cobra una apuesta una sola vez (si ya se cobró, no hace nada). KEYS: usuario, apuestas · ARGV: uid, multiplicador, tope
+const CASH = `local v = redis.call('HGET', KEYS[2], ARGV[1])
 if not v then return -1 end
 local bet, auto, cm, rest = string.match(v, '^(%d+)|([^|]*)|([^|]*)|%d+|(.*)$')
 if not bet then return -1 end
@@ -74,7 +72,6 @@ if p > tonumber(ARGV[3]) then p = tonumber(ARGV[3]) end
 redis.call('HSET', KEYS[2], ARGV[1], bet .. '|' .. auto .. '|' .. ARGV[2] .. '|' .. p .. '|' .. rest)
 redis.call('HINCRBY', KEYS[1], 'coins', p)
 redis.call('HINCRBY', KEYS[1], 'cwon', p)
-stOut(ARGV[1], ARGV[4], 'c', bet, p, ARGV[5])
 return p`;
 
 const fmtN = (n) => Number(n).toLocaleString('es-MX');
@@ -84,7 +81,7 @@ const readBets = async (id) => {
   return out;
 };
 const cash = async (b, roundId, m) => {
-  const p = await redis('EVAL', CASH, 2, K.user(b.uid), KEY.bets(roundId), b.uid, m.toFixed(2), CRASH.cap, dayKey(), Date.now());
+  const p = await redis('EVAL', CASH, 2, K.user(b.uid), KEY.bets(roundId), b.uid, m.toFixed(2), CRASH.cap);
   if (p >= 0) { b.cm = m; b.pay = p; if (p >= 500) await chatSystem(`🎉 ${b.name} cobró ${fmtN(p)} monedas en Crash (x${m.toFixed(2)})`); }
   return p;
 };
@@ -120,10 +117,7 @@ const state = async (fresh) => {
     try {
       const pb = await readBets(pid);
       await settleAuto(pb, pid, Number(pc));
-      if (await redis('LREM', KEY.settle, 1, item) === 1 && pb.length) {
-        try { await statLost(pb.filter((b) => !(b.cm > 0)), Date.now()); } catch { /* las estadísticas nunca detienen el juego */ }
-        await logEvent(roundLog(pid, pc, pb));
-      }
+      if (await redis('LREM', KEY.settle, 1, item) === 1 && pb.length) await logEvent(roundLog(pid, pc, pb));
     } catch { /* se reintenta en la siguiente consulta */ }
   }
   const r = { id: String(id), start: +start, crash: +crash, end: +end, seed, cs: cs || [], hash: seed ? sha(seed) : '' };
@@ -169,7 +163,7 @@ export default async function handler(req, res) {
       if (auto !== 0 && !(auto >= 1.01 && auto <= CRASH.maxMult)) return send(res, 400, { error: `El cobro automático va de x1.01 a x${CRASH.maxMult}` });
       if (st.phase !== 'bet' || String(b.round) !== st.r.id) return send(res, 409, { error: 'Las apuestas de esta ronda ya cerraron, espera la siguiente', ...view(st, s.id) });
       const [u, f] = await Promise.all([userState(s.id), loadFair(s.id, true)]);
-      const r = await redis('EVAL', BET, 3, K.user(s.id), KEY.bets(st.r.id), KEY.cur, s.id, bet, auto.toFixed(2), Date.now(), cleanName(u.user.name), st.r.id, cleanAvatar(u.user.avatar), betKey(b.cs, f.cs), dayKey());
+      const r = await redis('EVAL', BET, 3, K.user(s.id), KEY.bets(st.r.id), KEY.cur, s.id, bet, auto.toFixed(2), Date.now(), cleanName(u.user.name), st.r.id, cleanAvatar(u.user.avatar), betKey(b.cs, f.cs));
       if (r === -3) return send(res, 409, { error: 'Las apuestas de esta ronda ya cerraron, espera la siguiente', ...view(await state(true), s.id) });
       if (r === -2) return send(res, 409, { error: 'Ya apostaste en esta ronda', ...view(st, s.id) });
       if (r === -1) return send(res, 400, { error: 'No tienes suficientes monedas' });
