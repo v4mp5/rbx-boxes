@@ -1,4 +1,4 @@
-import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, FAST_MIN, FAST_FEE, userState, publicConfig, logEvent, who } from './_lib.js';
+import { readSession, sameOrigin, send, redis, K, WITHDRAW_MIN, WITHDRAW_INVITES, FAST_MIN, FAST_FEE, userState, publicConfig, logEvent, who } from './_lib.js';
 import { getWebhook, postWd } from './_wd.js';
 import { listWithdrawals } from './_withdrawals.js';
 import { wall } from './_wall.js';
@@ -9,9 +9,29 @@ import { wall } from './_wall.js';
 // 3) Manda la solicitud al canal de retiros de Discord: con el webhook que crea el bot (lleva botones
 //    Aceptar/Rechazar) o, si no hay, con el de la variable DISCORD_RETIROS_WEBHOOK (sin botones).
 //    Si Discord falla, se devuelven los Rbx y la solicitud queda como "fallido".
-const CREATE = `local rbx = tonumber(redis.call('HGET', KEYS[1], 'rbx') or '0')
+// Para retirar hay que haber llegado a 3 invites válidas alguna vez, o tener ya un retiro aceptado de antes.
+// Al cumplirse se guarda "wok" en el jugador, así no se pierde si después alguien se sale.
+const GATE_LUA = `local function wdOk(user, list)
+  if redis.call('HGET', user, 'wok') == '1' then return true end
+  local ok = tonumber(redis.call('HGET', user, 'invites') or '0') >= ${WITHDRAW_INVITES}
+  if not ok then
+    for _, id in ipairs(redis.call('LRANGE', list, 0, -1)) do
+      if redis.call('HGET', 'rbx:wd:' .. id, 'status') == 'aceptado' then ok = true break end
+    end
+  end
+  if ok then redis.call('HSET', user, 'wok', 1) end
+  return ok
+end
+`;
+// KEYS: jugador, sus retiros → {1 si puede retirar, invites que lleva}
+const GATE = GATE_LUA + `if redis.call('EXISTS', KEYS[1]) == 0 then return {0, 0} end
+local ok = wdOk(KEYS[1], KEYS[2])
+return {ok and 1 or 0, tonumber(redis.call('HGET', KEYS[1], 'invites') or '0')}`;
+const needErr = `Necesitas ${WITHDRAW_INVITES} invites válidas para poder retirar`;
+const CREATE = GATE_LUA + `local rbx = tonumber(redis.call('HGET', KEYS[1], 'rbx') or '0')
 local amt = tonumber(ARGV[1])
 if rbx < amt then return -1 end
+if not wdOk(KEYS[1], KEYS[3]) then return -2 end
 local id = redis.call('INCR', KEYS[2])
 redis.call('HINCRBY', KEYS[1], 'rbx', -amt)
 redis.call('HINCRBY', KEYS[1], 'withdrawn', amt)
@@ -45,6 +65,11 @@ const findRoblox = async (username) => {
 
 export default async function handler(req, res) {
   if (req.method === 'GET' && req.query && req.query.muro) return wall(req, res); // muro público de retiros
+  if (req.method === 'GET' && req.query && req.query.puede) { // ¿ya puede retirar? (invites que lleva)
+    const s = readSession(req);
+    if (!s) return send(res, 401, { error: 'Inicia sesión con Discord' });
+    try { const [ok, have] = await redis('EVAL', GATE, 2, K.user(s.id), K.userWd(s.id)); return send(res, 200, { gate: { ok: ok === 1, have: Math.max(0, have), need: WITHDRAW_INVITES }, now: Date.now() }); } catch { return send(res, 500, { error: 'No se pudo revisar tu cuenta' }); }
+  }
   if (req.method === 'GET') return listWithdrawals(req, res); // "Mis retiros" (antes /api/withdrawals)
   if (req.method !== 'POST') return send(res, 405, { error: 'Método no permitido' });
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origen no permitido' });
@@ -70,6 +95,7 @@ export default async function handler(req, res) {
     const name = String((await redis('HGET', K.user(s.id), 'name')) || 'Jugador');
     const at = Date.now();
     const id = await redis('EVAL', CREATE, 4, K.user(s.id), K.wdSeq, K.userWd(s.id), K.wdAll, amount, s.id, name, roblox, robloxId, at, fast ? 1 : 0, net);
+    if (id === -2) return send(res, 403, { error: needErr });
     if (id === -1) return send(res, 400, { error: 'No tienes suficientes Rbx' });
     try {
       const msg = await postWd(hook, { id, uid: s.id, name, roblox, robloxId, amount, at, status: 'pendiente', fast: fast ? '1' : '0', net });

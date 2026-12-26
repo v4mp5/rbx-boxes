@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { send, redis, K, INVITE_REWARD, EARLY_LEAVE_PENALTY, inviteMult, logEvent, publicId, CHAT } from '../_lib.js';
+import { send, redis, K, WITHDRAW_INVITES, INVITE_REWARD, EARLY_LEAVE_PENALTY, inviteMult, logEvent, publicId, CHAT } from '../_lib.js';
 
 // POST /api/bot/invite — solo para el bot de Discord (clave secreta BOT_API_KEY).
 // { action: "valid" | "early_leave", inviterId, inviteeId }
@@ -16,7 +16,7 @@ if ARGV[1] == 'valid' then
   local m = tonumber(ARGV[5])
   redis.call('SET', KEYS[1], ARGV[2] .. '|' .. m)
   redis.call('HINCRBY', KEYS[2], 'coins', tonumber(ARGV[3]) * m)
-  redis.call('HINCRBY', KEYS[2], 'invites', 1)
+  if redis.call('HINCRBY', KEYS[2], 'invites', 1) >= ${WITHDRAW_INVITES} then redis.call('HSET', KEYS[2], 'wok', 1) end -- ya puede retirar
   return m
 end
 local m = 0
@@ -24,7 +24,7 @@ if cur == ARGV[2] .. '|1' then m = 1 elseif cur == ARGV[2] .. '|2' then m = 2 en
 if m > 0 then
   redis.call('SET', KEYS[1], ARGV[2] .. '|e')
   redis.call('HINCRBY', KEYS[2], 'coins', -tonumber(ARGV[4]) * m)
-  redis.call('HINCRBY', KEYS[2], 'invites', -1)
+  if redis.call('HINCRBY', KEYS[2], 'invites', -1) >= ${WITHDRAW_INVITES - 1} then redis.call('HSET', KEYS[2], 'wok', 1) end -- ya había llegado
   return m
 end
 return 0`;

@@ -423,7 +423,11 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .wdf input:focus{border-color:var(--gold);outline:none}
 .wdf .all{min-height:52px;padding:0 16px;font-size:16px;--b:var(--p2);--bd:#0A1428}
 .wdf small{color:var(--mut);font-weight:500;font-size:14px}
+#wdModal{overflow-y:auto;align-items:safe center}@media (max-height:760px){#wdModal{padding-top:44px}}
+.wgate{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:18px;background:var(--p2);box-shadow:inset 0 0 0 2px var(--gold);text-align:center}.wgate[hidden]{display:none}.wgate p{margin:0;font-weight:600}.wgate small{color:var(--mut)}
+.wgate div{display:flex;gap:6px}.wgate i{flex:1;height:10px;border-radius:5px;background:rgba(0,0,0,.35)}.wgate i.on{background:var(--gold)}
 .wderr{margin:0;min-height:1.5em;color:#FF9AA2;font-weight:600;text-align:center}
+.wgate:not([hidden])~.wnet,.wgate:not([hidden])~.wderr:empty{display:none}.wgate:not([hidden])~.wderr{min-height:0}
 .wdone{display:flex;flex-direction:column;align-items:center;gap:12px}
 .wdf[hidden],.wdone[hidden]{display:none}
 .wtype{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -439,6 +443,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
     <div class="ribbon num" id="wTitle">Retirar Rbx</div>
     <div id="wForm" class="wdf">
       <div class="wdbal" style="align-self:center"><span id="wGem"></span>Tienes <b class="num" id="wHave" style="font-size:26px;color:#3DCB7A">0</b> Rbx</div>
+      <div class="wgate" id="wGate" hidden><p>Necesitas <b id="wNeed">3</b> invites válidas para poder retirar</p><div aria-hidden="true" id="wGateBar"></div><small id="wGateTxt"></small></div>
       <div class="wtype" role="radiogroup" aria-label="Tipo de retiro">
         <button type="button" role="radio" aria-checked="true" data-fast="0"><b>Normal</b><small>Tarda 24–48 h · sin comisión</small></button>
         <button type="button" role="radio" aria-checked="false" data-fast="1"><b>⚡ Rápido</b><small>Prioridad · comisión 15% · mín. 12</small></button>

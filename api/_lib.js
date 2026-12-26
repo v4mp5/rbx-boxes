@@ -14,6 +14,7 @@ export const EARLY_LEAVE_PENALTY = 50; // si la persona invitada se sale antes d
 export const INVITE_X2_UNTIL = Date.parse('2026-12-13T03:40:00Z'); // sábado 12 de dic, 9:40 p. m. hora de México
 export const inviteMult = (now = Date.now()) => (now < INVITE_X2_UNTIL ? 2 : 1);
 export const WITHDRAW_MIN = 10; // mínimo de Rbx por solicitud de retiro
+export const WITHDRAW_INVITES = 3; // invites válidas para poder retirar (se cumple una sola vez)
 export const FAST_MIN = 12; // retiro rápido: mínimo de Rbx
 export const FAST_FEE = 0.15; // retiro rápido: comisión (se recibe el 85 %)
 export const isGift = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(GIFTS, k);

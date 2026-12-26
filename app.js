@@ -410,7 +410,16 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('invM
 
 /* ---------- retiros: elige cuántos Rbx y tu usuario de Roblox; la solicitud llega al canal de retiros de Discord ---------- */
 $('wGem').innerHTML = gem('#3DCB7A', 22);
-let wdBusy = false;
+let wdBusy = false, wGate = null; // wGate: invites que lleva y si ya puede retirar (lo decide el servidor)
+const wdGate = async () => {
+  const { ok, j } = await api('/api/withdraw?puede=1');
+  if (!ok || !j.gate) return;
+  const g = wGate = j.gate, n = Math.min(g.have, g.need);
+  $('wGate').hidden = g.ok; $('wNeed').textContent = g.need;
+  $('wGateBar').innerHTML = Array.from({ length: g.need }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('');
+  $('wGateTxt').textContent = `Llevas ${n} de ${g.need}`;
+  if (!wdBusy) wdCheck();
+};
 const wdCheck = () => {
   const a = Number($('wAmt').value), u = $('wUser').value.trim(), min = wFast ? FMIN : WMIN;
   for (const b of document.querySelectorAll('.wtype button')) b.setAttribute('aria-checked', String((b.dataset.fast === '1') === wFast));
@@ -422,14 +431,14 @@ const wdCheck = () => {
   else if (a > S.rbx) err = `Solo tienes ${fmt(S.rbx)} Rbx`;
   else if (u && !/^(?=.{3,20}$)[A-Za-z0-9]+(?:_[A-Za-z0-9]+)?$/.test(u)) err = 'Usa tu nombre de usuario de Roblox: 3 a 20 letras, números y como mucho un guion bajo';
   $('wErr').textContent = err;
-  $('wSend').disabled = wdBusy || !!err || $('wAmt').value === '' || !u;
+  $('wSend').disabled = wdBusy || !!err || (wGate && !wGate.ok) || $('wAmt').value === '' || !u;
 };
 const openWd = () => {
   if (!me) { toast('Inicia sesión con Discord para retirar tus Rbx'); return; }
   $('wHave').textContent = fmt(S.rbx);
   $('wAmt').min = WMIN; $('wAmt').max = Math.max(WMIN, S.rbx); $('wAmt').placeholder = `Mínimo ${WMIN}`;
   $('wTitle').textContent = 'Retirar Rbx'; $('wForm').hidden = false; $('wDone').hidden = true; $('wSend').textContent = 'Enviar solicitud';
-  $('wdModal').hidden = false; wdCheck();
+  $('wdModal').hidden = false; wdCheck(); wdGate();
   (S.rbx >= WMIN ? $('wAmt') : $('wCancel')).focus();
 };
 const closeWd = () => { if (wdBusy) return; $('wdModal').hidden = true; $('wdBtn').focus(); };
