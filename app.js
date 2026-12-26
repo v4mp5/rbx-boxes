@@ -233,16 +233,17 @@ const updateOpenBtn = () => {
 };
 $('fastBtn').addEventListener('click', () => { P.fast = !P.fast; savePrefs(); updateOpenBtn(); });
 
+let gProof = null; // prueba del regalo: se enseña hasta que termina la ruleta
 const openGift = async () => {
   const k = cur;
   if (!isGift(k) || busy || !$('modal').hidden) return;
   if (!me) return login();
   const g = GIFTS[k];
   if (S.coins < g.price) return;
-  busy = true; tone(660, 0.12, 'triangle', 0.05); updateOpenBtn();
+  busy = true; gProof = null; $('wFair').hidden = true; tone(660, 0.12, 'triangle', 0.05); updateOpenBtn();
   const beforeRbx = S.rbx, fast = P.fast || reduce, sg = $('stageGift');
   sg.classList.add('shake');
-  const [{ ok, j }] = await Promise.all([api('/api/open', { gift: k }), wait(fast ? 200 : 700)]);
+  const [{ ok, j }] = await Promise.all([fairPost('g', '/api/open', { gift: k }).then((r) => { gProof = r.ok ? [r.j.proof, r.seen] : null; return r; }), wait(fast ? 200 : 700)]);
   sg.classList.remove('shake');
   if (!ok || !j.result || ![0, 1, 2, 3].includes(j.result.tier)) {
     busy = false; if (j.user) applyState(j); toast(j.error || 'No se pudo abrir el regalo'); renderAll(); updateOpenBtn(); return;
@@ -264,6 +265,7 @@ const openGift = async () => {
   requestAnimationFrame(loop);
   await wait(ms + 120);
   reveal(k, win, beforeRbx);
+  if (gProof) { const a = $('wFair'), f = await fairDone(...gProof); a.hidden = !f; if (f) { a.className = f.ok ? 'wfair' : 'wfair bad'; a.textContent = f.ok ? '✓ Comprobado · Ver prueba' : '✕ No coincide · Ver detalles'; a.href = `/verificar#${Fair.pack(f.p)}`; } }
 };
 $('openBtn').addEventListener('click', openGift);
 
@@ -565,12 +567,14 @@ const mRender = () => {
   }
 };
 const mApply = (j) => { if (j.config) MC = { ...MC, ...j.config }; if ('game' in j) MG = j.game; if (j.user) { const before = S.coins; applyState(j); renderAll(); if (S.coins !== before) countUp($('coins'), before, S.coins); } mRender(); };
-const mLoad = async () => { const { ok, j } = await api('/api/mines'); if (ok) { mApply(j); if (MG && MG.status !== 'on') { MG = null; mRender(); } } };
+const mLoad = async () => { const { ok, j } = await api('/api/mines'); if (ok) { mApply(j); if (MG && MG.status === 'on' && MG.hash) mSeal = MG.hash; if (MG && MG.status !== 'on') { MG = null; mRender(); } } };
 const mSend = async (body) => {
   if (mBusy) return null;
   mBusy = true; mRender();
-  const r = await api('/api/mines', body);
+  const start = body.action === 'start', r = start ? await fairPost('m', '/api/mines', body) : await api('/api/mines', body);
   mBusy = false;
+  if (r.ok && start) { mSeal = r.seen; fairReset('m'); }
+  if (r.ok && r.j.game && r.j.game.proof) fairDone(r.j.game.proof, mSeal);
   if (!r.ok) { $('mRes').textContent = r.j.error || 'Algo falló, intenta de nuevo'; $('mRes').style.color = '#FF9AA2'; if (r.j.game !== undefined) MG = r.j.game; mRender(); return null; }
   mApply(r.j); return r.j;
 };
@@ -634,7 +638,8 @@ const crPhase = () => { if (!CR) return 'load'; const r = CR.round; if (r.phase 
 const crBetVal = () => Math.max(CRC.min, Math.min(CRC.max, Math.floor(Number($('crBet').value) || CRC.min)));
 const crAutoVal = () => { const v = Number($('crAuto').value); return $('crAuto').value === '' || !v ? 0 : Math.floor(v * 100) / 100; };
 const crX = (v) => `x${v.toFixed(2)}`;
-const crHistHTML = (h) => h.map((v) => `<span class="${v < 1.2 ? 'r' : v >= 10 ? 'y' : v >= 2 ? 'g' : ''}">${crX(v)}</span>`).join('');
+// Cada ronda del historial es un link a su prueba (con el sello que vio este navegador, si la alcanzó a ver)
+const crHistHTML = (h) => h.map((v, i) => { const id = Number(CR.round.id) - 1 - i, s = crSeals[id]; return `<a href="/verificar#crash-${id}${s ? `-${s}` : ''}" target="_blank" rel="noopener" title="Ver prueba de la ronda ${id}" class="${v < 1.2 ? 'r' : v >= 10 ? 'y' : v >= 2 ? 'g' : ''}">${crX(v)}</a>`; }).join('');
 
 /* Dibujo: cielo de noche con luna, estrellas, montes nevados y pinos (se dibuja una vez), y encima la curva de bastón de caramelo con el trineo. */
 const crCv = $('crCv'), crG = crCv.getContext('2d');
@@ -807,19 +812,24 @@ const crButtons = (ph, m) => {
   $('crNow').textContent = `${fmt(bet)} monedas`;
   $('crNext').textContent = auto ? `Cobro automático en ${crX(auto)} → ${fmt(Math.min(CRC.cap, Math.floor(bet * auto + 1e-9)))}` : `Gana hasta ${fmt(CRC.cap)} monedas por ronda`;
 };
-let crPlHTML = '';
+let crPlHTML = '', crHH = '';
 const crRenderLists = () => {
   if (!CR) return;
-  $('crHist').innerHTML = crHistHTML(CR.hist || []);
+  const hh = crHistHTML(CR.hist || []); if (hh !== crHH) { crHH = hh; $('crHist').innerHTML = hh; }
   $('crCnt').textContent = fmt(CR.count || 0);
   const crashed = CR.round.phase === 'crashed';
   const html = CR.players.length ? CR.players.map((p) => `<div class="p${p.me ? ' me' : ''}">${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="" loading="lazy">` : `<span class="av" style="background:${['#E63946', '#1F9D5A', '#2F6FD6', '#C9951A'][[...p.name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4]}">${esc([...p.name][0] || '?').toUpperCase()}</span>`}<b>${esc(p.name)}</b><span>${fmt(p.bet)}</span><span class="st ${p.cm ? 'g' : crashed ? 'r' : ''}">${p.cm ? `${crX(p.cm)} · +${fmt(p.pay)}` : crashed ? 'perdió' : '…'}</span></div>`).join('') : '<p class="empty">Nadie ha apostado todavía. ¡Sé el primero!</p>';
   if (html !== crPlHTML) { crPlHTML = html; $('crPl').innerHTML = html; } // no se redibuja si nada cambió (así las fotos no parpadean)
 };
+let crProved = '';
 const crApply = (j, seq) => {
   if (seq != null && seq < crSeq) return;
   if (j.config) CRC = { ...CRC, ...j.config };
   if (j.round) { CR = { round: j.round, hist: j.hist || [], players: j.players || [], count: j.count || 0, me: j.me || null }; }
+  if (CR && j.round) {
+    const r = CR.round; if (r.phase === 'bet' && r.hash) crSeals[r.id] = r.hash;
+    if (r.proof && crProved !== r.id) { crProved = r.id; fairDone(r.proof, crSeals[r.id], !!CR.me); }
+  }
   const me = CR && CR.me;
   if (me && me.cm && crCashedSeen !== CR.round.id) {
     crCashedSeen = CR.round.id;
@@ -844,6 +854,7 @@ const crStop = () => { crRun = false; clearTimeout(crTimer); cancelAnimationFram
 const crSend = async (body) => {
   if (crBusy) return null;
   crBusy = true; const seq = ++crSeq;
+  if (body.action === 'bet' && FAIR) body = { ...body, cs: betCs() };
   const r = await api('/api/crash', body);
   crBusy = false;
   if (!r.ok) { $('crRes').style.color = '#FF9AA2'; $('crRes').textContent = r.j.error || 'Algo falló, intenta de nuevo'; if (r.j.round) crApply(r.j, seq); return null; }
@@ -974,6 +985,7 @@ const plPop = (b) => {
 };
 const plLand = (b, show) => {
   if (show) plPop(b);
+  fairDone(b.proof, b.seen);
   plBalls = plBalls.filter((q) => q !== b);
   const before = S.coins; S.coins += b.pay; renderAll(); if (b.pay) countUp($('coins'), before, S.coins);
   plBinHit[b.bin] = 1; const win = b.pay > b.bet, even = b.pay === b.bet, x = b.pay / b.bet;
@@ -1007,10 +1019,10 @@ $('plMain').addEventListener('click', async () => {
   const bet = plBetVal(), err = (t) => { $('plRes').style.color = '#FF9AA2'; $('plRes').textContent = t; }; $('plBet').value = bet;
   if (S.coins < bet) { err('No tienes suficientes monedas'); return; }
   plBusy = true; plUI();
-  const { ok, j } = await api('/api/mines?g=plinko', { bet, risk: plRisk });
+  const { ok, j, seen } = await fairPost('p', '/api/mines?g=plinko', { bet, risk: plRisk });
   plBusy = false;
   if (!ok) { err(j.error || 'Algo falló, intenta de nuevo'); plUI(); return; }
-  const b = { path: j.path, bin: j.bin, pay: j.pay, bet, t: 0, st: 0 }; plBalls.push(b);
+  const b = { path: j.path, bin: j.bin, pay: j.pay, bet, t: 0, st: 0, proof: j.proof, seen }; plBalls.push(b);
   // saldo real del servidor menos los premios de las bolas que todavía no caen
   S.coins = j.coins - plBalls.reduce((a, q) => a + q.pay, 0); renderAll(); plUI();
   if (!plRun) plFlush();
@@ -1098,6 +1110,66 @@ $('chatForm').addEventListener('submit', async (e) => {
   $('chatIn').value = ''; $('chatErr').textContent = ''; chAdd(j.messages); $('chatList').scrollTop = $('chatList').scrollHeight; $('chatIn').focus();
 });
 
+/* ---------- Juego comprobable: guarda el sello ANTES de jugar y, al terminar, recalcula la partida en este dispositivo (fair.js) ---------- */
+let FAIR = null, fairP = null, fGame = 'c', mSeal = '';
+const crSeals = {}, FNAME = { c: 'Crash', m: 'Mines', p: 'Plinko', g: 'Regalo' };
+const rndKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const fairReady = () => {
+  if (!me || FAIR) return Promise.resolve();
+  fairP = fairP || (async () => {
+    let { ok, j } = await api('/api/mines?g=fair');
+    if (ok && j.fair && !j.fair.cs) ({ ok, j } = await api('/api/mines?g=fair', { cs: rndKey() })); // la clave del jugador se crea aquí, ya con los sellos publicados
+    if (ok && j.fair) FAIR = j.fair;
+    fairP = null; if (!$('fairModal').hidden) fRender();
+  })();
+  return fairP;
+};
+/** Clave para una partida: la del jugador más 12 caracteres nuevos al azar, creados cuando el sello ya está a la vista. */
+const betCs = () => `${FAIR.cs}-${rndKey().slice(0, 12)}`;
+/** Manda una jugada junto con el sello que se vio. Si el sello cambió (otra pestaña), pide el nuevo y lo intenta una vez más. */
+const fairPost = async (g, path, body) => {
+  await fairReady();
+  const go = async () => { const seen = FAIR ? FAIR[g].hash : ''; return { ...(await api(path, seen ? { ...body, hash: seen, cs: betCs() } : body)), seen }; };
+  let r = await go();
+  if (r.status === 409 && r.j.fair) { FAIR = r.j.fair; r = await go(); }
+  if (r.ok && r.j.next && FAIR) FAIR[g] = r.j.next;
+  return r;
+};
+const fairList = () => { try { return (JSON.parse(localStorage.getItem('rbxBoxes.fair')) || []).filter((p) => Fair.valid(p)); } catch (e) { return []; } };
+const fairSum = (p) => (p.g === 'c' ? `x${p.r.toFixed(2)}` : p.g === 'm' ? `${p.m} mina${p.m === 1 ? '' : 's'}` : `${fmt(p.w)} ${p.g === 'g' ? 'Rbx' : 'monedas'}`);
+/** Al terminar una partida: la recalcula, actualiza el escudito y la guarda en este dispositivo. */
+const fairDone = async (proof, seen, save = true) => {
+  if (!proof || !window.Fair) return null;
+  const p = seen ? { ...proof, v: seen } : proof; let k;
+  try { k = await Fair.check(p); } catch (e) { return null; } // navegador sin WebCrypto
+  for (const b of document.querySelectorAll(`.fairb[data-fair="${p.g}"]`)) { b.className = `fairb ${k.ok ? 'ok' : 'bad'}`; b.querySelector('span').textContent = k.ok ? 'Comprobado' : 'No coincide'; }
+  if (save) { const l = fairList(); if (!l.some((x) => x.h === p.h)) { l.unshift({ ...p, ok: k.ok }); try { localStorage.setItem('rbxBoxes.fair', JSON.stringify(l.slice(0, 40))); } catch (e) { /* sin espacio */ } } }
+  if (!$('fairModal').hidden) fRender();
+  return { ...k, p };
+};
+const fairReset = (g) => { for (const b of document.querySelectorAll(`.fairb[data-fair="${g}"]`)) { b.className = 'fairb'; b.querySelector('span').textContent = 'Juego comprobable'; } };
+const fRender = () => {
+  for (const b of $('fGames').children) b.setAttribute('aria-pressed', String(b.dataset.g === fGame));
+  const mines = fGame === 'm' && MG && MG.status === 'on' && MG.hash, cr = fGame === 'c';
+  $('fSealLbl').textContent = cr ? 'Sello de esta ronda' : mines ? 'Sello de tu partida en curso' : 'Sello de tu siguiente partida';
+  $('fSeal').textContent = cr ? (CR && CR.round.hash ? CR.round.hash : 'Abre Crash para ver el sello de la ronda') : mines ? MG.hash : FAIR ? FAIR[fGame].hash : me ? '…' : 'Entra con Discord para ver tu sello';
+  $('fForm').hidden = !me; if (FAIR && document.activeElement !== $('fCs')) $('fCs').value = FAIR.cs;
+  const l = fairList().filter((p) => p.g === fGame).slice(0, 8);
+  $('fList').innerHTML = l.length ? l.map((p) => { const { ok, ...q } = p; return `<li><a href="/verificar#${Fair.pack(q)}" target="_blank" rel="noopener"><i class="${ok ? '' : 'bad'}" aria-label="${ok ? 'Coincide' : 'No coincide'}">${ok ? '✓' : '✕'}</i><span>${FNAME[p.g]} ${fmt(p.n)}</span><b>${esc(fairSum(p))}</b></a></li>`; }).join('') : '<li><p>Todavía no juegas a este en este dispositivo.</p></li>';
+};
+const openFair = (g) => { if (g) fGame = g; $('fMsg').textContent = ''; $('fairModal').hidden = false; fRender(); fairReady(); $('fairModal').querySelector('[data-close]').focus(); };
+document.addEventListener('click', (e) => { const b = e.target.closest('.fairb'); if (b) openFair(b.dataset.fair); });
+$('fGames').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) { fGame = b.dataset.g; fRender(); } });
+$('fairModal').addEventListener('click', (e) => { if (e.target === $('fairModal') || e.target.closest('[data-close]')) $('fairModal').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('fairModal').hidden) { $('fairModal').hidden = true; e.stopPropagation(); } }, true);
+$('fRand').addEventListener('click', () => { $('fCs').value = rndKey(); });
+$('fForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('fSave').disabled = true;
+  const { ok, j } = await api('/api/mines?g=fair', { cs: $('fCs').value.trim() });
+  $('fSave').disabled = false; if (ok) FAIR = j.fair;
+  $('fMsg').style.color = ok ? '#3DCB7A' : '#FF8A93'; $('fMsg').textContent = ok ? 'Listo, tu clave se usará desde la siguiente partida' : j.error || 'No se pudo guardar'; $('fSave').focus(); fRender();
+});
+
 /* ---------- Muro de retiros aceptados (público). Se actualiza cada 2 minutos mientras la página está visible ---------- */
 const loadWall = async () => {
   const { ok, j } = await api('/api/withdraw?muro=1');
@@ -1123,7 +1195,7 @@ renderAll(); onResize(); route();
     history.replaceState(null, '', location.pathname + location.hash);
   } }
 loadWall();
-refresh().then(() => { chUI(); renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
+refresh().then(() => { fairReady(); chUI(); renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
 setInterval(() => { if (applySeason()) renderAll(); else { countdown(); renderDoors(); } }, 60000); // a medianoche cambia de temporada sola
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
 let polling = false;

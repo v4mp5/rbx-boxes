@@ -297,7 +297,7 @@ body.t-ny #toast{background:#2A2313;color:#F6DE9C;box-shadow:0 0 0 1px #6B5526,0
       <div class="now" aria-live="polite"><small id="mNowLbl">Primera casilla</small><b class="num" id="mNow">x0.91</b><small id="mNext">Gana hasta 5,000 monedas</small></div>
       <button class="btn main" id="mMain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Jugar</button>
       <button class="mini" id="mRand" hidden>Casilla al azar</button>
-      <p class="res" id="mRes" role="status"></p>
+      <p class="res" id="mRes" role="status"></p><button type="button" class="fairb" data-fair="m"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l8 3v6c0 5-3.400 8.400-8 10-4.600-1.600-8-5-8-10v-6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></svg><span>Juego comprobable</span></button>
     </div>
     <div class="grid" id="mGrid" role="grid" aria-label="Cuadrícula de 25 regalos"></div>
   </div>
@@ -359,7 +359,7 @@ body.t-ny #toast{background:#2A2313;color:#F6DE9C;box-shadow:0 0 0 1px #6B5526,0
       <svg aria-hidden="true" width="34" height="22" viewBox="0 0 34 22" style="position:absolute;top:-2px;left:50%;margin-left:-17px"><path d="M2 0h30L17 20z" fill="#E63946" stroke="#fff" stroke-width="3"/></svg>
     </div>
     <div class="controls">
-      <button class="btn" id="openBtn" style="font-family:'Lilita One';font-size:24px;min-height:60px">Abrir</button>
+      <button class="btn" id="openBtn" style="font-family:'Lilita One';font-size:24px;min-height:60px">Abrir</button><button type="button" class="fairb" data-fair="g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l8 3v6c0 5-3.400 8.400-8 10-4.600-1.600-8-5-8-10v-6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></svg><span>Juego comprobable</span></button>
       <button class="sw" id="fastBtn" aria-pressed="false"><i></i>Modo rápido</button>
     </div>
     <p id="needMore" style="margin:0;text-align:center;color:#FFB3B8" hidden></p>
@@ -393,6 +393,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
     <div class="float" id="mArt"></div>
     <div class="num amt"><span id="mAmt">+0</span> <span style="font-size:.45em">Rbx</span></div>
     <p id="mSub" style="margin:0;font-size:17px;color:#D4E2FF"></p>
+    <a class="wfair" id="wFair" target="_blank" rel="noopener" hidden></a>
     <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:8px">
       <button class="btn" id="mAgain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Abrir otro</button>
       <button class="btn" id="mClose" style="--b:var(--p2);--bd:#0A1428">Cerrar</button>
@@ -557,7 +558,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
           <span class="chips" id="crChips"><button type="button" data-a="1.5">x1.5</button><button type="button" data-a="2">x2</button><button type="button" data-a="3">x3</button><button type="button" data-a="10">x10</button><button type="button" data-a="0">Ninguno</button></span>
           <div class="now" aria-live="polite"><small id="crNowLbl">Tu apuesta</small><b class="num" id="crNow">—</b><small id="crNext">Gana hasta 5,000 monedas por ronda</small></div>
           <button class="btn main" id="crMain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Apostar</button>
-          <p class="res" id="crRes" role="status"></p>
+          <p class="res" id="crRes" role="status"></p><button type="button" class="fairb" data-fair="c"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l8 3v6c0 5-3.400 8.400-8 10-4.600-1.600-8-5-8-10v-6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></svg><span>Juego comprobable</span></button>
         </div>
         <div class="crmain">
           <div class="crhist" id="crHist" aria-label="Últimas rondas"></div>
@@ -581,7 +582,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
           <div class="lbl"><span id="plRiskLbl">Riesgo</span><span class="chips" id="plRisk" role="group" aria-labelledby="plRiskLbl"><button type="button" data-r="bajo">Bajo</button><button type="button" data-r="medio">Medio</button><button type="button" data-r="alto">Alto</button></span></div>
           <div class="now"><small>Premio máximo</small><b class="num" id="plTop">—</b><small id="plOdds">Sale 1 de cada 2,048 bolas</small></div>
           <button class="btn main" id="plMain" style="--b:var(--gold);--bd:var(--goldD);--t:#0E1A33">Soltar</button>
-          <p class="res" id="plRes" role="status"></p>
+          <p class="res" id="plRes" role="status"></p><button type="button" class="fairb" data-fair="p"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l8 3v6c0 5-3.400 8.400-8 10-4.600-1.600-8-5-8-10v-6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></svg><span>Juego comprobable</span></button>
         </div>
         <div class="plmain">
           <div class="crhist" id="plHist" aria-label="Tus últimas bolas"></div>
@@ -642,9 +643,45 @@ button.cav:hover{transform:scale(1.1)}button.cav:focus-visible{outline-offset:2p
     <button class="btn" data-close style="--b:var(--p2);--bd:#0A1428">Cerrar</button>
   </div>
 </div>
+<style>
+.fairb{display:inline-flex;align-items:center;justify-content:center;gap:8px;align-self:center;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:none;color:var(--mut);font:600 15px Fredoka,system-ui,sans-serif;cursor:pointer}
+.fairb:hover{color:var(--ink)}.fairb.ok{color:#3DCB7A}.fairb.bad{color:#FF8A93}
+#fairModal{z-index:60}
+.fcard{width:min(620px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:28px;background:var(--p1);box-shadow:0 0 0 3px var(--line),0 30px 80px rgba(0,0,0,.6);animation:pop .3s ease-out}
+.fcard .fh{display:flex;align-items:center;gap:12px}.fcard .fh h2{flex:1;font-size:27px}.fcard p{margin:0;color:var(--mut)}
+.fcard h3{margin:4px 0 0;font:600 18px Fredoka,system-ui,sans-serif}
+.fcard .chips{display:flex;flex-wrap:wrap;gap:6px}.fcard .chips button{flex:1;min-height:44px;padding:0 12px;border:0;border-radius:14px;background:var(--p2);color:var(--mut);font:600 15px Fredoka,system-ui,sans-serif;cursor:pointer}
+.fcard .chips button[aria-pressed="true"]{background:var(--gold);color:#17130A}
+.fcard code{display:block;padding:11px 13px;border-radius:14px;background:rgba(0,0,0,.35);font:500 13.500px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.fcard label{display:flex;flex-direction:column;gap:5px;color:var(--mut);font-size:15px}.fcard .fr{display:flex;flex-wrap:wrap;gap:8px}
+.fcard input{flex:1 1 180px;min-height:46px;padding:0 13px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:500 16px ui-monospace,Menlo,Consolas,monospace}
+.fcard .btn{min-height:46px;padding:0 16px;font-size:16px}
+.fcard ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+.fcard li a{display:flex;align-items:center;gap:10px;min-height:46px;padding:7px 13px;border-radius:14px;background:var(--p2);color:var(--ink);text-decoration:none}
+.fcard li a:hover{box-shadow:inset 0 0 0 2px var(--line)}.fcard li i{font-style:normal;font-weight:700;color:#3DCB7A}.fcard li .bad{color:#FF8A93}.fcard li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fcard li b{font-weight:600;color:var(--gold);white-space:nowrap}
+#fMsg:empty{display:none}
+a.wfair{color:#3DCB7A;font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center}a.wfair.bad{color:#FF8A93}a.wfair[hidden]{display:none}
+.crhist a{flex:none;padding:4px 10px;border-radius:999px;font:600 14px Fredoka,system-ui,sans-serif;background:#23304D;color:#A9BDE0;text-decoration:none}
+.crhist a.g{background:#123A24;color:#7BE3A4}.crhist a.y{background:#3A3214;color:#FFD86B}.crhist a.r{background:#3A1F24;color:#FF9AA2}
+body.t-ny .crhist a:not([class]),body.t-ny .crhist a[class=""]{background:#24201A;color:#BDB299}
+</style>
+<div class="modal" id="fairModal" hidden>
+  <div class="fcard" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+    <div class="fh"><h2 class="num" id="fTitle">Juego comprobable</h2><button class="ibtn" data-close aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p>El resultado queda sellado antes de que juegues. Al terminar se revela la clave, y tu dispositivo recalcula la partida para ver si coincide.</p>
+    <div class="chips" id="fGames" role="group" aria-label="Juego"><button type="button" data-g="c">Crash</button><button type="button" data-g="m">Mines</button><button type="button" data-g="p">Plinko</button><button type="button" data-g="g">Regalos</button></div>
+    <div><h3 id="fSealLbl">Sello de tu siguiente partida</h3><code id="fSeal" style="margin-top:7px">…</code></div>
+    <form id="fForm" autocomplete="off"><label for="fCs">Tu clave (en cada partida tu dispositivo le agrega algo al azar)<span class="fr"><input id="fCs" maxlength="24" spellcheck="false" autocapitalize="off"><button type="button" class="btn" id="fRand" style="--b:var(--p2);--bd:#0A1428">Al azar</button><button class="btn" id="fSave">Guardar</button></span></label></form>
+    <p id="fMsg" role="status"></p>
+    <h3>Tus últimas partidas</h3>
+    <ul id="fList"></ul>
+    <a href="/verificar" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600;min-height:44px;display:inline-flex;align-items:center;align-self:flex-start">Abrir el verificador completo</a>
+  </div>
+</div>
 <canvas class="fx" id="snow" style="z-index:4" aria-hidden="true"></canvas>
 <canvas class="fx" id="confetti" style="z-index:50" aria-hidden="true"></canvas>
 
+<script src="fair.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

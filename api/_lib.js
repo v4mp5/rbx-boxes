@@ -36,13 +36,6 @@ export const nyDoor = (t) => (t.m === 12 && t.d >= 26 ? t.d - 25 : t.m === 1 && 
 /** Año que empieza (2027 para el calendario del 26 dic 2026 al 1 ene 2027). */
 export const nyYear = (t) => (t.m === 12 ? t.y + 1 : t.y);
 
-/** Elige un premio con números aleatorios criptográficos (en centésimas de %). */
-export const pickTier = (gift) => {
-  const items = GIFTS[gift].items;
-  let x = crypto.randomInt(0, 10000);
-  for (let i = 0; i < items.length; i++) { x -= Math.round(items[i][1] * 100); if (x < 0) return i; }
-  return 0;
-};
 
 /* ---------- base de datos (Upstash Redis por REST) ---------- */
 const RURL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;

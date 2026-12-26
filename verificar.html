@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar partida · Rbx Boxes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0B0A08;--p1:#161410;--p2:#24201A;--line:#40382A;--ink:#FBF7EC;--mut:#BDB299;--gold:#F2C14E;--goldD:#A67A1E;--ok:#3DCB7A;--no:#FF8A93}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Fredoka,system-ui,sans-serif}
+main{width:min(860px,100%);margin:0 auto;padding:20px 16px 60px;display:flex;flex-direction:column;gap:16px}
+[hidden]{display:none!important}
+h1,h2,.num{font-family:'Lilita One',Fredoka,sans-serif;font-weight:400;margin:0;line-height:1.15}
+h1{font-size:clamp(28px,6vw,40px)}h2{font-size:22px}p{margin:0}
+a{color:var(--gold)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:16px;background:var(--p2);color:var(--ink);text-decoration:none;font-weight:600}
+.card{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:26px;background:var(--p1);box-shadow:inset 0 0 0 2px var(--line)}
+.mut{color:var(--mut)}
+#verdict{flex-direction:row;align-items:center;gap:16px;box-shadow:inset 0 0 0 3px var(--c);color:var(--c)}
+#verdict svg{flex:none;width:58px;height:58px}#verdict p{color:var(--ink)}
+.stepn{display:flex;align-items:center;gap:12px}.stepn i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--p2);color:var(--gold);font:600 17px Fredoka,sans-serif}
+.stepn b{margin-left:auto;font-weight:600;white-space:nowrap}.good{color:var(--ok)}.bad{color:var(--no)}
+.kv{display:flex;flex-direction:column;gap:3px}.kv span{color:var(--mut);font-size:14px}
+code,textarea,input,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.500px}
+code{display:block;padding:10px 12px;border-radius:12px;background:#0E0C09;overflow-wrap:anywhere;line-height:1.45}
+code mark{background:#4A3A12;color:#FFDC82;border-radius:3px}
+input,textarea{width:100%;min-height:46px;padding:10px 12px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--gold)}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+pre{margin:0;padding:14px;border-radius:14px;background:#0E0C09;overflow:auto;line-height:1.5;max-height:340px}
+.btn{align-self:flex-start;min-height:46px;padding:0 18px;border:0;border-radius:16px;background:var(--gold);box-shadow:0 4px 0 var(--goldD);color:#17130A;font:600 16px Fredoka,sans-serif;cursor:pointer}
+.btn.sec{background:var(--p2);box-shadow:0 4px 0 #050403;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.mines{display:grid;grid-template-columns:repeat(5,44px);gap:6px}.mines span{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;background:#123A24;color:#7BE3A4;font-size:18px}.mines .m{background:#3A1F24;color:#FF9AA2}
+.path{display:flex;flex-wrap:wrap;gap:6px}.path span{display:grid;place-items:center;min-width:48px;padding:6px 4px;border-radius:10px;background:var(--p2);font-size:18px;line-height:1.2}.path small{font-size:12px;color:var(--mut)}
+.big{font-size:44px;color:var(--gold)}
+ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+li a{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px;border-radius:14px;background:var(--p2);color:var(--ink);text-decoration:none}li a b{margin-left:auto;color:var(--gold)}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Verificar partida</h1><a class="back" href="/">Volver a jugar</a></div>
+  <section class="card" id="empty" hidden>
+    <h2>Elige una partida</h2>
+    <p class="mut">Estas son las últimas que jugaste en este dispositivo. También puedes pegar el link de otra persona.</p>
+    <ul id="list"></ul>
+    <label for="paste">Link de la partida<input id="paste" autocomplete="off" spellcheck="false" placeholder="https://rbx-boxes.vercel.app/verificar#…"></label>
+    <p class="bad" id="pasteErr" role="status"></p>
+  </section>
+  <div id="proof" hidden style="display:flex;flex-direction:column;gap:16px">
+    <section class="card" id="verdict" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l8 3v6c0 5-3.400 8.400-8 10-4.600-1.600-8-5-8-10v-6z"/><path id="vIcon" d="M8 12l3 3 5-6"/></svg><div><h2 id="vTitle"></h2><p id="vText"></p></div></section>
+    <section class="card"><div class="stepn"><h2 id="rTitle"></h2></div><div id="rView"></div></section>
+    <section class="card">
+      <div class="stepn"><i>1</i><h2>El sello</h2><b id="s1"></b></div>
+      <p class="mut">Antes de jugar solo se veía el sello. Sale de la clave secreta, y en la práctica es imposible encontrar otra clave que dé el mismo sello. Por eso no se pudo cambiar después.</p>
+      <div class="kv"><span>Clave secreta, revelada al terminar</span><code id="kSeed"></code></div>
+      <div class="kv"><span>SHA-256 de esa clave, calculado ahora en tu dispositivo</span><code id="kHash"></code></div>
+      <div class="kv"><span>Sello publicado antes de jugar</span><code id="kSeal"></code></div>
+      <p id="seenTxt"></p>
+    </section>
+    <section class="card">
+      <div class="stepn"><i>2</i><h2>La mezcla</h2></div>
+      <p class="mut" id="mixTxt"></p>
+      <div class="kv"><span>Texto que se mezcla con la clave secreta</span><code id="kMsg"></code></div>
+      <div class="kv"><span>HMAC-SHA256, calculado en tu dispositivo</span><code id="kMac"></code></div>
+    </section>
+    <section class="card">
+      <div class="stepn"><i>3</i><h2>El resultado</h2><b id="s3"></b></div>
+      <p class="mut" id="calcTxt"></p>
+      <code id="kCalc"></code>
+    </section>
+    <section class="card">
+      <h2>Intenta hacer trampa</h2>
+      <p class="mut">Cambia una sola letra y verás que ya no coincide.</p>
+      <label for="eSeed">Clave secreta<textarea id="eSeed" rows="2" maxlength="200" spellcheck="false"></textarea></label>
+      <div class="row"><label for="eCs" style="flex:3 1 220px"><span id="eCsLbl">Clave del jugador</span><input id="eCs" maxlength="130" autocomplete="off" spellcheck="false"></label><label for="eN" style="flex:1 1 110px">Número de partida<input id="eN" type="number" min="1" step="1" inputmode="numeric"></label></div>
+      <button class="btn sec" id="reset">Regresar a los datos reales</button>
+    </section>
+    <section class="card">
+      <h2>Compruébalo sin nuestra página</h2>
+      <p class="mut">Este programa en Python hace la misma cuenta. Cópialo y córrelo en tu computadora o en cualquier página para correr Python.</p>
+      <pre id="py" tabindex="0"></pre>
+      <div class="row"><button class="btn" id="copyPy">Copiar programa</button><button class="btn sec" id="copyLink">Copiar link de esta partida</button></div>
+    </section>
+  </div>
+</main>
+<script src="fair.js"></script>
+<script src="verificar.js"></script>
+</body>
+</html>
