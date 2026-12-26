@@ -62,13 +62,16 @@ header.mopen{z-index:45}
 <style>
 /* ---------- Temporadas: Navidad (por defecto) y Año Nuevo (clase t-ny en <body>) ---------- */
 #countdown{background:#14532D;color:#D7F7E3}
+#edBtn{border:0;min-height:36px;padding:4px 14px;background:var(--red);color:#fff;font:600 14px Fredoka,system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--redD);transition:transform .08s,box-shadow .08s}
+#edBtn:hover{transform:translateY(-1px)}#edBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--redD)}
+#edBtn:disabled{cursor:default;transform:none;box-shadow:none;opacity:1}
 body:not(.t-ny) .ny-only{display:none}
 body.t-ny .xm-only{display:none}
 /* Año Nuevo: negro y dorado, con marfil (blanco cálido) en textos y detalles */
 body.t-ny{--bg:#0B0A08;--p1:#161410;--p2:#24201A;--line:#40382A;--ink:#FBF7EC;--mut:#BDB299;--red:#F2C14E;--redD:#A67A1E;--gold:#F2C14E;--goldD:#A67A1E;--ice:#F4E3B2}
 /* lo dorado lleva texto oscuro para que se lea bien */
 body.t-ny .btn:not([style*="--b"]):not(.dc):not(.all),body.t-ny #chatSend{--t:#17130A}
-body.t-ny header .pill[data-ny],body.t-ny .gtabs button[aria-selected="true"],body.t-ny .mn .chips button[aria-pressed="true"]{color:#17130A}
+body.t-ny #edBtn,body.t-ny .gtabs button[aria-selected="true"],body.t-ny .mn .chips button[aria-pressed="true"]{color:#17130A}
 body.t-ny .btn[style*="#A9BDE0"]{--b:#FBF7EC!important;--bd:#B8AC8E!important;--t:#17130A!important}
 body.t-ny .btn[style*="#0A1428"],body.t-ny .wdf .all{--bd:#050403!important}
 body.t-ny #countdown{background:#24201A;color:#F6DE9C;box-shadow:inset 0 0 0 1px #6B5526}
@@ -119,7 +122,7 @@ body.t-ny #toast{background:#2A2313;color:#F6DE9C;box-shadow:0 0 0 1px #6B5526,0
 <div id="lights" aria-hidden="true"></div>
 <header>
   <a class="logo num" href="#" aria-label="Rbx Boxes, inicio"><svg width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><rect x="16" y="52" width="88" height="60" rx="10" fill="#E63946"/><rect x="10" y="38" width="100" height="20" rx="8" fill="#F25563"/><rect x="52" y="38" width="16" height="74" fill="#fff"/><path d="M60 38C50 20 28 18 32 32c2 7 16 7 28 6zM60 38c10-18 32-20 28-6-2 7-16 7-28 6z" fill="#3DCB7A"/></svg>Rbx <span>Boxes</span></a>
-  <span class="pill" style="background:var(--red);font-size:13px;padding:4px 10px" data-ny="Edición Año Nuevo">Edición Navidad</span>
+  <button type="button" class="pill" id="edBtn">Cambiar a año nuevo</button>
   <span style="flex:1"></span>
   <span class="pill" id="countdown">…</span>
   <span class="pill" id="coinChip"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#C9951A"/><circle cx="14" cy="13" r="12" fill="#FFC93C"/><circle cx="14" cy="13" r="8" fill="none" stroke="#C9951A" stroke-width="2"/><path d="M14 8.5l1.4 2.9 3.1.4-2.3 2.1.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.1 3.1-.4z" fill="#C9951A"/></svg><span class="num" id="coins">0</span><small>monedas</small></span>
@@ -193,7 +196,7 @@ body.t-ny #toast{background:#2A2313;color:#F6DE9C;box-shadow:0 0 0 1px #6B5526,0
 .sec-h h2{font-size:30px}.sec-h span{color:var(--mut)}
 </style>
 <section class="card" id="adviento">
-  <div class="sec-h"><h2 data-ny="Calendario de Año Nuevo">Calendario de adviento</h2><span id="advNote">Abre la puerta de hoy y gana monedas gratis</span></div>
+  <div class="sec-h"><h2 id="calTitle">Calendario de adviento</h2><span id="advNote">Abre la puerta de hoy y gana monedas gratis</span></div>
   <div class="doors" id="doors"></div>
 </section>
 

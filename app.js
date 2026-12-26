@@ -25,7 +25,7 @@ const dayReward = (d) => (d === 25 ? 250 : Math.round((10 + (d - 1) * 40 / 23) /
    Navidad hasta el 25 de dic · Año Nuevo del 26 de dic al 6 de ene.
    Para ver un tema antes de tiempo: ?tema=anonuevo o ?tema=navidad (solo cambia el diseño). */
 // Al abrir ?tema=anonuevo una vez, se queda guardado en ese dispositivo hasta que el tema llegue solo (?tema=auto lo quita).
-const TEMA = (() => {
+let TEMA = (() => {
   const q = new URLSearchParams(location.search).get('tema');
   try {
     if (q === 'auto') { localStorage.removeItem('rbxBoxes.tema'); return null; }
@@ -37,6 +37,8 @@ const TEMA = (() => {
 const mxLocal = () => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()); const g = (t) => +p.find((x) => x.type === t).value; return { y: g('year'), m: g('month'), d: g('day') }; };
 const seasonOf = (t) => ((t.m === 12 && t.d >= 26) || (t.m === 1 && t.d <= 6) ? 'ny' : 'xmas');
 const season = () => (TEMA === 'anonuevo' && seasonOf(timeOk ? mx() : mxLocal()) === 'ny' ? (clearTema(), 'ny') : TEMA === 'anonuevo' ? 'ny' : TEMA === 'navidad' ? 'xmas' : seasonOf(timeOk ? mx() : mxLocal()));
+// Temporada real según la fecha: manda en el calendario, para que cambiar el diseño no haga perder la puerta de hoy
+const realSeason = () => seasonOf(timeOk ? mx() : mxLocal());
 let SEASON = '';
 function clearTema() { try { localStorage.removeItem('rbxBoxes.tema'); } catch (e) { /* nada */ } }
 const NY = () => SEASON === 'ny';
@@ -155,7 +157,8 @@ const renderNyDoors = () => {
   }).join('');
 };
 const renderDoors = () => {
-  if (NY()) return renderNyDoors();
+  const ny = realSeason() === 'ny'; $('calTitle').textContent = ny ? 'Calendario de Año Nuevo' : 'Calendario de adviento';
+  if (ny) return renderNyDoors();
   const td = todayDec(), year = timeOk ? mx().y : 0;
   $('advNote').textContent = !timeOk ? 'Verificando la fecha… si no carga, revisa tu conexión' : td ? 'Desde el día 7, cada puerta solo se abre en su día: si no la abres, se pierde' : 'El calendario se abre del 1 al 25 de diciembre';
   $('doors').innerHTML = Array.from({ length: 25 }, (_, i) => {
@@ -170,7 +173,7 @@ let claiming = false;
 $('doors').addEventListener('click', async (e) => {
   const b = e.target.closest('.door.open'); if (!b || claiming) return;
   if (!me) return login();
-  const d = +b.dataset.d, ny = NY();
+  const d = +b.dataset.d, ny = realSeason() === 'ny';
   if (!timeOk || (ny ? d !== nyDoor(mx()) : !canClaim(d, todayDec(), mx().y))) { renderDoors(); return; }
   claiming = true; b.disabled = true;
   const before = S.coins, { ok, j } = await api('/api/claim', ny ? { cal: 'ny', day: d } : { day: d });
@@ -361,10 +364,17 @@ const route = () => {
   else { if (busy) return; cur = null; $('openView').classList.remove('on'); $('home').style.display = ''; if (k) { const t = $(k); if (t) t.scrollIntoView(); } }
 };
 addEventListener('hashchange', route);
+// Botón de edición: antes del 26 deja cambiar entre Navidad y Año Nuevo; cuando ya es Año Nuevo de verdad, solo dice la edición
+const edUI = () => { const b = $('edBtn'), real = realSeason() === 'ny' && SEASON === 'ny'; b.disabled = real; b.textContent = real ? 'Edición Año Nuevo' : SEASON === 'ny' ? 'Cambiar a navidad' : 'Cambiar a año nuevo'; };
+$('edBtn').addEventListener('click', () => {
+  if (SEASON === 'ny') { TEMA = null; clearTema(); } else { TEMA = 'anonuevo'; try { localStorage.setItem('rbxBoxes.tema', TEMA); } catch (e) { /* solo dura esta visita */ } }
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash); // para que un ?tema= en el link no lo regrese al recargar
+  applySeason(); renderAll();
+});
 const applySeason = () => {
-  const s = season(); if (s === SEASON) return false;
+  const s = season(); if (s === SEASON) { edUI(); return false; }
   SEASON = s;
-  document.body.classList.toggle('t-ny', s === 'ny');
+  document.body.classList.toggle('t-ny', s === 'ny'); edUI();
   for (const el of document.querySelectorAll('[data-ny]')) { if (el.dataset.xm == null) el.dataset.xm = el.textContent; el.textContent = s === 'ny' ? el.dataset.ny : el.dataset.xm; }
   const pal = GIFT_COL[s]; for (const k of Object.keys(GIFTS)) { GIFTS[k].col = pal[k]; GIFTS[k].btn = pal.btn[k]; }
   renderLights(); $('heroGift').innerHTML = giftSVG('legendario', 190); paintTiles(); makeFlakes();
