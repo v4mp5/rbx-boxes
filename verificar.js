@@ -15,7 +15,7 @@ const view = (p, c) => {
 };
 const explain = (p, c) => {
   const h = c.blocks[0];
-  if (p.g === 'c') return ['Los primeros 13 caracteres de la mezcla se vuelven un número entre 0 y 1. El choque es 0.84 dividido entre ese número, con mínimo x1.00 y máximo x100.', `0x<mark>${h.slice(0, 13)}</mark> → ${c.u.toFixed(10)}\n0.84 / ${c.u.toFixed(10)} = ${(0.84 / c.u).toFixed(4)}\nChoque: x${c.r.toFixed(2)}`];
+  if (p.g === 'c') return ['Los primeros 13 caracteres de la mezcla se vuelven un número entre 0 y 1, y de ese número sale el choque, desde x1.00 hasta x100.', `0x<mark>${h.slice(0, 13)}</mark> → ${c.u.toFixed(10)}\nChoque: x${c.r.toFixed(2)}`];
   if (p.g === 'p') return ['Cada par de caracteres es un número de 0 a 255, uno por fila. Menos de 128 va a la izquierda; 128 o más, a la derecha.', `${c.b.join(' · ')}\nDerechas: ${c.bin} → casilla ${c.bin + 1} de 13\nMultiplicador: x${p.x} · apostó ${fmt(p.b)} → recibió ${fmt(p.w)}`];
   if (p.g === 'm') return ['Cada 8 caracteres de la mezcla escogen una casilla de las que quedan libres. Ahí va una mina. Las casillas se cuentan del 1 al 25, por renglones.', `Minas en: ${c.r.map((x) => x + 1).join(', ')}`];
   let a = 0; const rows = p.i.map(([v, pr], i) => { const f = a, t = (a += Math.round(pr * 100)) - 1; return `${i === c.tier ? '➜ ' : '   '}${f} a ${t} → ${fmt(v)} Rbx (${pr}%)`; });
