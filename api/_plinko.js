@@ -4,14 +4,15 @@ import { readSession, sameOrigin, send, redis, K, logEvent, who, chatSystem } fr
 // Plinko: la bola cruza 12 filas de clavijas; en cada una va a la izquierda o a la derecha (50/50, sin trucos).
 // La casilla donde cae = cuántas veces fue a la derecha (0 a 12). El camino se sortea aquí, en el servidor.
 // Va dentro de /api/mines?g=plinko porque el plan gratis de Vercel permite máximo 12 funciones.
-// Multiplicadores ×10 (enteros, para no perder decimales), de la orilla al centro. Los tres riesgos devuelven 84 % en promedio (casa 16 %).
+// Multiplicadores ×10 (enteros, para no perder decimales), de la orilla al centro. Los tres riesgos devuelven 87 % en promedio (casa 13 %).
+// En bajo y medio se gana en el 39 % de las bolas; en alto, en el 15 %, pero con premios más grandes.
 const HALF = {
-  bajo: [70, 25, 16, 12, 10, 8, 4],
-  medio: [250, 80, 30, 17, 9, 5, 4],
-  alto: [500, 150, 50, 22, 7, 3, 2]
+  bajo: [100, 30, 18, 14, 12, 6, 5],
+  medio: [300, 80, 30, 17, 11, 5, 3],
+  alto: [500, 200, 50, 22, 7, 3, 2]
 };
 const mirror = (a) => [...a, ...a.slice(0, 6).reverse()];
-export const PLINKO = { min: 10, max: 500, cap: 5000, rows: 12, edge: 0.16, mults: Object.fromEntries(Object.entries(HALF).map(([k, a]) => [k, mirror(a).map((x) => x / 10)])) };
+export const PLINKO = { min: 10, max: 500, cap: 5000, rows: 12, edge: 0.13, mults: Object.fromEntries(Object.entries(HALF).map(([k, a]) => [k, mirror(a).map((x) => x / 10)])) };
 const RISK = { bajo: 'bajo', medio: 'medio', alto: 'alto' };
 export const payOf = (bet, risk, bin) => Math.min(PLINKO.cap, Math.floor(bet * mirror(HALF[risk])[bin] / 10));
 

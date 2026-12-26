@@ -873,7 +873,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && cr
 
 /* ---------- Plinko: la bola (uva en Año Nuevo, bola de nieve en Navidad) rebota por 12 filas y cae en un multiplicador.
    El camino llega ya sorteado del servidor; aquí solo se dibuja. Las monedas del premio se muestran cuando la bola cae. ---------- */
-let PLC = { min: 10, max: 500, cap: 5000, rows: 12, mults: { bajo: [7, 2.5, 1.6, 1.2, 1, 0.8, 0.4, 0.8, 1, 1.2, 1.6, 2.5, 7], medio: [25, 8, 3, 1.7, 0.9, 0.5, 0.4, 0.5, 0.9, 1.7, 3, 8, 25], alto: [50, 15, 5, 2.2, 0.7, 0.3, 0.2, 0.3, 0.7, 2.2, 5, 15, 50] } };
+let PLC = { min: 10, max: 500, cap: 5000, rows: 12, mults: { bajo: [10, 3, 1.8, 1.4, 1.2, 0.6, 0.5, 0.6, 1.2, 1.4, 1.8, 3, 10], medio: [30, 8, 3, 1.7, 1.1, 0.5, 0.3, 0.5, 1.1, 1.7, 3, 8, 30], alto: [50, 20, 5, 2.2, 0.7, 0.3, 0.2, 0.3, 0.7, 2.2, 5, 20, 50] } };
 let plRun = false, plRaf = 0, plBusy = false, plRisk = 'medio', plBalls = [], plHits = [], plBinHit = [], plLast = [], plBg = null, plBgS = '', plPrev = 0, plLoaded = false;
 const plCv = $('plCv'), plG = plCv.getContext('2d');
 let plW = 0, plH = 0, plD = 1;
