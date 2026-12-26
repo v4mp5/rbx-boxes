@@ -267,6 +267,19 @@ body.t-ny #toast{background:#2A2313;color:#F6DE9C;box-shadow:0 0 0 1px #6B5526,0
 .mn .res{min-height:1.4em;margin:0;text-align:center;font-weight:600}
 @media (prefers-reduced-motion:reduce){.tile,.tile.open,.tile.open.boom{animation:none;transition:none}}
 </style>
+<style>
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.wall>div{display:flex;align-items:center;gap:11px;min-width:0;padding:10px 14px 10px 10px;border-radius:18px;background:var(--p2)}
+.wall .av{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover;display:grid;place-items:center;color:#fff;font:600 17px Fredoka,system-ui,sans-serif}
+.wall p{flex:1;min-width:0;margin:0;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wall small{display:block;color:var(--mut);font-size:13px;font-weight:500}
+.wall b{flex:none;font-size:17px;color:#3DCB7A;white-space:nowrap}
+@media (max-width:600px){.wall{gap:8px}.wall>div:nth-child(n+7){display:none}}
+</style>
+<section class="card" id="muro" hidden>
+  <div class="sec-h"><h2>Muro de retiros</h2><span id="wallSum"></span></div>
+  <div class="wall" id="wallList"></div>
+</section>
 <section class="card" id="mines">
   <div class="sec-h"><h2 data-ny="Mines de Año Nuevo">Mines navideño</h2><span data-ny="Abre regalos con gemas y cobra antes de encontrar el petardo">Abre regalos con gemas y cobra antes de encontrar el carbón</span></div>
   <div class="mn idle" id="mn">

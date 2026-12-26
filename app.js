@@ -1078,6 +1078,17 @@ $('chatForm').addEventListener('submit', async (e) => {
   $('chatIn').value = ''; $('chatErr').textContent = ''; chAdd(j.messages); $('chatList').scrollTop = $('chatList').scrollHeight; $('chatIn').focus();
 });
 
+/* ---------- Muro de retiros aceptados (público). Se actualiza cada 2 minutos mientras la página está visible ---------- */
+const loadWall = async () => {
+  const { ok, j } = await api('/api/withdraw?muro=1');
+  if (!ok || !Array.isArray(j.list)) return;
+  $('muro').hidden = !j.list.length;
+  $('wallSum').innerHTML = `<b style="color:var(--gold)">${fmt(j.total)} Rbx</b> en ${fmt(j.count)} retiro${j.count === 1 ? '' : 's'} aceptado${j.count === 1 ? '' : 's'}`;
+  $('wallList').innerHTML = j.list.map((w) => `<div>${w.avatar ? `<img class="av" src="${esc(w.avatar)}" alt="" loading="lazy">` : `<span class="av" style="background:${chColor(w.name)}">${esc(([...w.name][0] || '?').toUpperCase())}</span>`}<p>${esc(w.name)}<small>${chTime(w.at)}</small></p><b class="num">${fmt(w.amount)} Rbx</b></div>`).join('');
+};
+$('wallList').addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return; const sp = document.createElement('span'); sp.className = 'av'; const nm = im.parentElement.querySelector('p')?.textContent || '?'; sp.style.background = chColor(nm); sp.textContent = ([...nm][0] || '?').toUpperCase(); im.replaceWith(sp); }, true);
+setInterval(() => { if (!document.hidden && $('gamesModal').hidden) loadWall(); }, 120000);
+
 const refresh = async () => {
   const { ok, status, j } = await api('/api/me');
   if (ok) applyState(j); else if (status === 401) applyState(null); else if (!loaded) toast(j.error || 'No se pudo cargar tu cuenta');
@@ -1091,6 +1102,7 @@ renderAll(); onResize(); route();
     toast(m === 'cancelado' ? 'Cancelaste el inicio de sesión con Discord' : `No se pudo iniciar sesión con Discord, intenta de nuevo${m ? ` (código: ${m})` : ''}`);
     history.replaceState(null, '', location.pathname + location.hash);
   } }
+loadWall();
 refresh().then(() => { chUI(); renderAll(); if (cur) renderOpen(); mRender(); if (me) mLoad(); });
 setInterval(() => { if (applySeason()) renderAll(); else { countdown(); renderDoors(); } }, 60000); // a medianoche cambia de temporada sola
 /* ---------- monedas en vivo: revisa cada pocos segundos sin recargar la página ---------- */
