@@ -525,6 +525,10 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .plmain{display:flex;flex-direction:column;gap:12px;min-width:0}.pl .crhist{min-height:27px}
 .plbd{position:relative;width:100%;aspect-ratio:1.28;max-height:560px;border-radius:24px;overflow:hidden;box-shadow:inset 0 0 0 3px var(--line)}
 .plbd canvas{position:absolute;inset:0;width:100%;height:100%}
+.plpop{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 30px 16px;border-radius:26px;background:rgba(8,7,5,.9);box-shadow:0 0 0 3px var(--c),0 14px 40px rgba(0,0,0,.55);color:var(--c);white-space:nowrap;pointer-events:none;animation:plpop 1.7s ease-out both}
+.plpop[hidden]{display:none}
+.plpop b{font-size:clamp(38px,6.500vw,64px);line-height:1}.plpop span{color:#FBF7EC;font-size:clamp(16px,2.200vw,20px);font-weight:600}
+@keyframes plpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%,80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(.97)}}
 .pl .chips button{flex:1}.pl .chips{flex-wrap:nowrap}
 @media (max-width:760px){.pl .plmain{display:contents}.pl .crhist{order:-3}.pl .plbd{order:-2;aspect-ratio:1/1.02}}
 @media (max-width:480px){.gtabs{gap:2px}.gtabs button{padding:0 10px;gap:6px;font-size:16px}}
@@ -581,7 +585,7 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
         </div>
         <div class="plmain">
           <div class="crhist" id="plHist" aria-label="Tus últimas bolas"></div>
-          <div class="plbd"><canvas id="plCv" aria-hidden="true"></canvas></div>
+          <div class="plbd"><canvas id="plCv" aria-hidden="true"></canvas><div class="plpop" id="plPop" aria-hidden="true" hidden><b class="num"></b><span></span></div></div>
         </div>
       </div>
     </div>

@@ -963,7 +963,17 @@ const plDraw = (ts) => {
   }
   for (const b of plBalls.filter((q) => q.done)) plLand(b, true);
 };
+// Resultado grande sobre el tablero: lo que recibiste y el multiplicador. Verde si ganaste, gris si salió igual, rojo si recibiste menos de lo apostado
+let plPopT = 0;
+const plPop = (b) => {
+  const el = $('plPop'), win = b.pay > b.bet;
+  el.style.setProperty('--c', win ? '#3DCB7A' : b.pay === b.bet ? '#D9D2C0' : '#FF8A93');
+  el.querySelector('b').textContent = fmt(b.pay); el.querySelector('span').textContent = `moneda${b.pay === 1 ? '' : 's'} · x${plTxt(b.pay / b.bet)}`;
+  el.hidden = true; void el.offsetWidth; el.hidden = false; // reinicia la animación si cae otra bola
+  clearTimeout(plPopT); plPopT = setTimeout(() => { el.hidden = true; }, 1700);
+};
 const plLand = (b, show) => {
+  if (show) plPop(b);
   plBalls = plBalls.filter((q) => q !== b);
   const before = S.coins; S.coins += b.pay; renderAll(); if (b.pay) countUp($('coins'), before, S.coins);
   plBinHit[b.bin] = 1; const win = b.pay > b.bet, even = b.pay === b.bet, x = b.pay / b.bet;
@@ -990,7 +1000,7 @@ const plStart = () => {
   if (plRun) return; plRun = true; plSize(); plPrev = 0; plUI(); plRaf = requestAnimationFrame(plDraw);
   if (!plLoaded) api('/api/mines?g=plinko').then(({ ok, j }) => { if (ok && j.config && j.config.mults) { PLC = { ...PLC, ...j.config }; plLoaded = true; plUI(); } });
 };
-const plStop = () => { if (!plRun) return; plRun = false; cancelAnimationFrame(plRaf); plFlush(); };
+const plStop = () => { if (!plRun) return; plRun = false; cancelAnimationFrame(plRaf); $('plPop').hidden = true; plFlush(); };
 $('plMain').addEventListener('click', async () => {
   if (!me) { location.href = '/api/auth/login'; return; }
   if (plBusy || plBalls.length >= 5) return;
