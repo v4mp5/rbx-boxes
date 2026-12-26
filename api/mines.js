@@ -1,6 +1,7 @@
 import { readSession, sameOrigin, send, redis, K, userState, publicConfig, logEvent, who, chatSystem } from './_lib.js';
 import plinko from './_plinko.js';
 import fair, { sha, newSeed, minesFrom, loadFair, betKey, publicFair, sealOf, FKEY, FAIR_LUA, SEAL_ERR } from './_fair.js';
+import { STAT_LUA, dayKey } from './_stats.js';
 
 // Mines: cuadrícula de 5×5 con 1 a 24 minas. Se apuesta con monedas.
 // Pago al cobrar = apuesta × 0.84 × (probabilidad inversa de haber llegado hasta ahí), con tope de 5,000 monedas.
@@ -35,13 +36,16 @@ redis.call('DEL', KEYS[2])
 redis.call('HSET', KEYS[2], 'bet', bet, 'm', ARGV[3], 'mines', ARGV[2], 'rev', ',', 'status', 'on', 'at', ARGV[4], 'fs', ARGV[5], 'fc', ARGV[6], 'fn', ARGV[7])
 redis.call('EXPIRE', KEYS[2], 604800)
 return 1`;
-// KEYS: usuario, partida · ARGV: casilla → {resultado, pago}: 1 = gema, 2 = gema y se cobró solo (ya no quedan casillas seguras), 0 = mina
-const REVEAL = LUA_LIB + `if redis.call('HGET', KEYS[2], 'status') ~= 'on' then return {-1, 0} end
+// KEYS: usuario, partida · ARGV: casilla, día, hora → {resultado, pago}: 1 = gema, 2 = gema y se cobró solo (ya no quedan casillas seguras), 0 = mina
+const REVEAL = LUA_LIB + STAT_LUA + `local uid = string.sub(KEYS[1], 10)
+if redis.call('HGET', KEYS[2], 'status') ~= 'on' then return {-1, 0} end
 local rev = redis.call('HGET', KEYS[2], 'rev')
 local tile = ',' .. ARGV[1] .. ','
 if string.find(rev, tile, 1, true) then return {-3, 0} end
 if string.find(redis.call('HGET', KEYS[2], 'mines'), tile, 1, true) then
   redis.call('HSET', KEYS[2], 'status', 'lost', 'hit', ARGV[1])
+  local lb = redis.call('HGET', KEYS[2], 'bet')
+  stIn(uid, ARGV[2], 'm', lb) stOut(uid, ARGV[2], 'm', lb, 0, ARGV[3])
   return {0, 0}
 end
 rev = rev .. ARGV[1] .. ','
@@ -54,17 +58,21 @@ if k >= 25 - m or payout(bet, m, k) >= ${MINES.cap} then
   redis.call('HINCRBY', KEYS[1], 'coins', pay)
   redis.call('HINCRBY', KEYS[1], 'mwon', pay)
   redis.call('HSET', KEYS[2], 'status', 'won', 'pay', pay)
+  stIn(uid, ARGV[2], 'm', bet) stOut(uid, ARGV[2], 'm', bet, pay, ARGV[3])
   return {2, pay}
 end
 return {1, 0}`;
-// KEYS: usuario, partida → pago, o -1 si no hay partida, -4 si todavía no abrió ninguna casilla
-const CASHOUT = LUA_LIB + `if redis.call('HGET', KEYS[2], 'status') ~= 'on' then return -1 end
+// KEYS: usuario, partida · ARGV: día, hora → pago, o -1 si no hay partida, -4 si todavía no abrió ninguna casilla
+const CASHOUT = LUA_LIB + STAT_LUA + `if redis.call('HGET', KEYS[2], 'status') ~= 'on' then return -1 end
 local k = count(redis.call('HGET', KEYS[2], 'rev'))
 if k < 1 then return -4 end
-local pay = payout(tonumber(redis.call('HGET', KEYS[2], 'bet')), tonumber(redis.call('HGET', KEYS[2], 'm')), k)
+local bet = tonumber(redis.call('HGET', KEYS[2], 'bet'))
+local pay = payout(bet, tonumber(redis.call('HGET', KEYS[2], 'm')), k)
 redis.call('HINCRBY', KEYS[1], 'coins', pay)
 redis.call('HINCRBY', KEYS[1], 'mwon', pay)
 redis.call('HSET', KEYS[2], 'status', 'won', 'pay', pay)
+local uid = string.sub(KEYS[1], 10)
+stIn(uid, ARGV[1], 'm', bet) stOut(uid, ARGV[1], 'm', bet, pay, ARGV[2])
 return pay`;
 
 const multJS = (m, k) => { let p = 1; for (let i = 0; i < k; i++) p = p * (25 - i) / (25 - m - i); return (1 - MINES.edge) * p; };
@@ -112,10 +120,10 @@ export default async function handler(req, res) {
     } else if (b.action === 'reveal') {
       const t = Number(b.tile);
       if (!Number.isInteger(t) || t < 0 || t > 24) return send(res, 400, { error: 'Casilla no válida' });
-      const [r] = await redis('EVAL', REVEAL, 2, K.user(s.id), GAME(s.id), t);
+      const [r] = await redis('EVAL', REVEAL, 2, K.user(s.id), GAME(s.id), t, dayKey(), Date.now());
       if (r === -1) return send(res, 409, { error: 'No tienes una partida en curso', game: await readGame(s.id) });
     } else if (b.action === 'cashout') {
-      const r = await redis('EVAL', CASHOUT, 2, K.user(s.id), GAME(s.id));
+      const r = await redis('EVAL', CASHOUT, 2, K.user(s.id), GAME(s.id), dayKey(), Date.now());
       if (r === -4) return send(res, 400, { error: 'Abre al menos una casilla para cobrar' });
       if (r === -1) return send(res, 409, { error: 'No tienes una partida en curso', game: await readGame(s.id) });
     } else return send(res, 400, { error: 'Acción no válida' });

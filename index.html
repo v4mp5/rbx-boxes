@@ -479,11 +479,29 @@ canvas.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
     <button class="btn" data-close style="--b:var(--p2);--bd:#0A1428">Cerrar</button>
   </div>
 </div>
+<style>
+#statsModal{overflow-y:auto;z-index:60}
+.sx{width:min(800px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;padding:22px;border-radius:30px;background:var(--p1);box-shadow:0 0 0 3px var(--line),0 30px 80px rgba(0,0,0,.6);animation:pop .3s ease-out}
+.sx .sh{display:flex;align-items:center;gap:12px}.sx .sh h2{flex:1;font-size:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx .sh .av{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;display:grid;place-items:center;color:#fff;font:600 22px Fredoka,system-ui,sans-serif;box-shadow:0 0 0 3px var(--gold)}
+.sx h3{margin:6px 0 0;font:600 19px Fredoka,system-ui,sans-serif}
+.sx .seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(0,0,0,.28)}
+.sx .seg button{flex:1;min-height:42px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--mut);font:600 15px Fredoka,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.sx .seg button[aria-selected="true"]{background:var(--gold);color:#17130A}
+.sx .tab{display:flex;flex-direction:column;gap:14px}.sx .tab[hidden]{display:none}
+.sx .stats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0}.sx .stat{padding:12px 14px}.sx .stat .num{font-size:25px}.sx .stat em{display:block;font-style:normal;color:var(--mut);font-size:13px}
+.sx .tw{overflow-x:auto;border-radius:18px;background:var(--p2)}.sx table{width:100%;border-collapse:collapse;font-size:15px}.sx th,.sx td{padding:11px 12px;text-align:right;white-space:nowrap}.sx th{color:var(--mut);font-weight:500;font-size:13px}.sx th:first-child,.sx td:first-child{text-align:left;font-weight:600}.sx tbody tr{border-top:1px solid var(--line)}.sx td{font-variant-numeric:tabular-nums}
+.sx .act{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}.sx .act li{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:14px;background:var(--p2)}.sx .act span{flex:1}.sx .act small{display:block;color:var(--mut);font-size:13px}.sx .act b{font-weight:600;white-space:nowrap}
+.sx .rar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px 12px;padding:16px 18px;border-radius:20px;background:var(--p2)}.sx .rar div{height:12px;border-radius:4px;background:rgba(0,0,0,.28);overflow:hidden}.sx .rar i{display:block;height:100%;border-radius:0 4px 4px 0;min-width:0}
+.sx .note{margin:0;color:var(--mut);font-size:14px}
+@media (max-width:520px){.sx{padding:18px 14px;border-radius:26px}.sx .seg button{padding:0 6px;font-size:14px}.sx th,.sx td{padding:10px 8px;font-size:14px}}
+</style>
 <div class="modal" id="statsModal" hidden>
-  <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="stTitle" style="--c:#FFC93C">
-    <div class="ribbon num" id="stTitle">Estadísticas</div>
-    <div class="stats" id="statsAll"></div>
-    <button class="btn" data-close style="--b:var(--p2);--bd:#0A1428">Cerrar</button>
+  <div class="sx" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+    <div class="sh"><span id="sxAv"></span><h2 class="num" id="stTitle">Estadísticas</h2><button class="ibtn" data-close aria-label="Cerrar estadísticas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5F9FF" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="seg" role="tablist" aria-label="Estadísticas" id="sxTabs"><button role="tab" data-t="gen">General</button><button role="tab" data-t="reg">Regalos</button></div>
+    <div class="tab" id="sxGen" role="tabpanel"></div>
+    <div class="tab" id="sxReg" role="tabpanel" hidden></div>
   </div>
 </div>
 

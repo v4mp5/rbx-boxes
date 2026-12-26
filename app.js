@@ -495,12 +495,36 @@ const openWds = async () => {
     return `<div class="wrow"><b>${w.fast ? '⚡ ' : ''}${fmt(w.fast ? w.net : w.amount)} Rbx <small>#${w.id}${w.fast ? ` · rápido (pediste ${fmt(w.amount)})` : ''}</small></b><span class="badge" style="background:${bg};color:${c}">${t}</span><small>${w.roblox ? `${esc(w.roblox)} · ` : ''}${w.at ? fdate(w.at) : ''}</small>${w.reason ? `<small style="grid-column:1/-1;color:#FF9AA2">Motivo: ${esc(w.reason)} · se te devolvieron los Rbx</small>` : ''}</div>`;
   }).join('') : '<p class="empty" style="text-align:center">Todavía no has pedido ningún retiro.</p>';
 };
-const openStats = () => {
-  const best = S.best ? `${S.best.v} Rbx` : '—';
-  $('statsAll').innerHTML = [['Monedas', fmt(S.coins)], ['Rbx', fmt(S.rbx)], ['Regalos abiertos', fmt(S.opened)], ['Monedas gastadas', fmt(S.spent)], ['Rbx ganados', fmt(S.won)], ['Mejor premio', best], ['Rbx retirados', fmt(S.withdrawn)], ['Invites válidas', fmt(S.invites)], ['Puertas abiertas', fmt(S.claimed.length)]]
-    .map(([l, v]) => `<div class="stat"><small>${l}</small><span class="num">${v}</span></div>`).join('');
-  openModal('statsModal');
+/* ---------- Estadísticas avanzadas (menú de la cuenta). Las rachas y récords vienen de /api/me?st=1 ---------- */
+let SX = null, sxTab = 'gen';
+const SXN = { c: 'Crash', m: 'Mines', p: 'Plinko' };
+const sxTile = (l, v, sub) => `<div class="stat"><small>${l}</small><span class="num">${v}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
+const dkDate = (k) => new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6));
+const dkTxt = (k) => dkDate(k).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
+const pct = (v, n) => (n ? `${Math.round(v / n * 100)}%` : '—');
+const sxGen = () => {
+  const l = SX ? ['c', 'm', 'p'].map((g) => ({ g, ...SX.games[g] })) : [], fav = [...l].sort((a, b) => b.n - a.n)[0], top = [...l].sort((a, b) => b.x - a.x)[0], mul = [...l].sort((a, b) => b.y - a.y)[0];
+  $('sxGen').innerHTML = `<div class="stats">${[['Monedas', fmt(S.coins)], ['Rbx', fmt(S.rbx)], ['Rbx ganados', fmt(S.won), 'en regalos'], ['Rbx retirados', fmt(S.withdrawn)], ['Regalos abiertos', fmt(S.opened)], ['Monedas gastadas', fmt(S.spent), 'en regalos'], ['Mejor regalo', S.best ? `${fmt(S.best.v)} Rbx` : '—', S.best && RAR[S.best.t] ? RAR[S.best.t].n : ''], ['Invites válidas', fmt(S.invites)]].map((x) => sxTile(...x)).join('')}</div>
+  <h3>Récords en juegos</h3>${SX ? `<div class="stats">${[['Juego favorito', fav.n ? SXN[fav.g] : '—', fav.n ? `${fmt(fav.n)} jugadas` : ''], ['Mayor premio', top.x ? fmt(top.x) : '—', top.x ? `monedas en ${SXN[top.g]}` : ''], ['Mejor multiplicador', mul.y ? `x${+mul.y.toFixed(2)}` : '—', mul.y ? `en ${SXN[mul.g]}` : ''], ['Mejor racha', SX.best ? `${fmt(SX.best)}` : '—', SX.best ? `ganada${SX.best === 1 ? '' : 's'} seguida${SX.best === 1 ? '' : 's'} · ahora ${fmt(SX.streak)}` : '']].map((x) => sxTile(...x)).join('')}</div>${SX.since ? `<p class="note">Rachas y récords desde el ${dkTxt(SX.since)}</p>` : '<p class="note">Juega para empezar a guardar tus récords.</p>'}` : '<p class="note">Cargando…</p>'}`;
 };
+const sxReg = () => {
+  const h = S.hist, tot = h.reduce((a, x) => a + x.v, 0), cnt = RAR.map((_, t) => h.filter((x) => x.t === t).length);
+  $('sxReg').innerHTML = `<div class="stats">${sxTile('Regalos abiertos', fmt(S.opened))}${sxTile('Rbx ganados', fmt(S.won))}${sxTile('Promedio por regalo', S.opened ? `${(S.won / S.opened).toFixed(1)}` : '—', S.opened ? 'Rbx' : '')}${sxTile('Mejor regalo', S.best ? `${fmt(S.best.v)} Rbx` : '—')}</div>
+  <h3>${h.length ? `Tus últimos ${h.length} regalo${h.length === 1 ? '' : 's'}: ${fmt(tot)} Rbx` : 'Tus regalos'}</h3>${h.length ? `<div class="rar">${RAR.map((r, t) => `<span>${r.n}</span><div><i style="width:${cnt[t] / h.length * 100}%;background:${r.c}"></i></div><b>${cnt[t]} · ${pct(cnt[t], h.length)}</b>`).join('')}</div>
+  <div class="tw"><table><thead><tr><th>Regalo</th><th>Abiertos</th><th>Rbx</th><th>Mejor</th></tr></thead><tbody>${Object.keys(GIFTS).map((k) => { const l = h.filter((x) => x.k === k); return `<tr><td>${esc(GIFTS[k].name)}</td><td>${l.length}</td><td>${fmt(l.reduce((a, x) => a + x.v, 0))}</td><td>${l.length ? fmt(Math.max(...l.map((x) => x.v))) : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+  <ul class="act">${h.map((x) => `<li><span>${esc(GIFTS[x.k].name)}<small>${x.at ? chTime(x.at) : ''}</small></span><b>${fmt(x.v)} Rbx · ${RAR[x.t].n}</b></li>`).join('')}</ul>` : '<p class="note">Todavía no abres ningún regalo.</p>'}`;
+};
+const sxShow = (t) => { sxTab = t; for (const b of $('sxTabs').children) { b.setAttribute('aria-selected', String(b.dataset.t === t)); b.tabIndex = b.dataset.t === t ? 0 : -1; } $('sxGen').hidden = t !== 'gen'; $('sxReg').hidden = t !== 'reg'; (t === 'gen' ? sxGen : sxReg)(); };
+const openStats = async () => {
+  if (!me) return login();
+  $('stTitle').textContent = me.name || 'Estadísticas';
+  $('sxAv').innerHTML = me.avatar ? `<img class="av" src="${esc(me.avatar)}" alt="">` : `<span class="av" style="background:${chColor(me.name || 'J')}">${esc(([...(me.name || 'J')][0]).toUpperCase())}</span>`;
+  openModal('statsModal'); sxShow(sxTab);
+  const { ok, j } = await api('/api/me?st=1');
+  if (ok && j.stats) { SX = j.stats; if (!$('statsModal').hidden) sxShow(sxTab); } else if (!SX) toast(j.error || 'No se pudieron cargar tus estadísticas');
+};
+$('sxTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) sxShow(b.dataset.t); });
+$('sxTabs').addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const n = sxTab === 'gen' ? 'reg' : 'gen'; sxShow(n); $('sxTabs').querySelector(`[data-t="${n}"]`).focus(); });
 $('menu').addEventListener('click', (e) => {
   const it = e.target.closest('[role=menuitem]'); if (!it) return;
   setMenu(false);
